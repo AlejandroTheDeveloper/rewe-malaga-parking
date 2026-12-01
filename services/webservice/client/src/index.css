@@ -1,0 +1,22 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  html {
+    font-family: Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  }
+
+  .tabular-nums {
+    font-variant-numeric: tabular-nums;
+  }
+}
+
+.plate-chip {
+  @apply inline-flex items-center overflow-hidden rounded border border-slate-300 bg-white font-mono text-xs font-semibold tracking-wider text-slate-900 shadow-sm;
+}
+
+.plate-chip::before {
+  content: '';
+  @apply inline-block h-full w-1.5 bg-blue-700 self-stretch mr-1.5;
+}

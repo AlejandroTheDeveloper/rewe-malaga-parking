@@ -1,0 +1,497 @@
+import { useEffect, useState, type FormEvent } from 'react';
+import { useParams } from 'react-router-dom';
+import {
+  AlertCircle,
+  CalendarRange,
+  Car,
+  CheckCircle2,
+  MapPin,
+  Plus,
+  ShieldCheck,
+  Trash2,
+  UserCheck,
+} from 'lucide-react';
+import { parkingApi } from '../api/client';
+import type { PublicInviteLookup, Reservation, VisitorInvite } from '../types/parking';
+import { formatDateTime, formatShortDate, normalizePlate } from '../utils/format';
+
+interface ConfirmationPassProps {
+  invite?: VisitorInvite;
+  reservation?: Reservation;
+  alreadyRedeemed?: boolean;
+}
+
+function ConfirmationPass({ invite, reservation, alreadyRedeemed }: ConfirmationPassProps) {
+  const localizador = reservation?.localizador || invite?.localizador || 'CONFIRMED';
+  const plaza = reservation?.plazaAsignada || 'REWE Visitor Zone';
+  const plates = reservation?.matriculas ?? [];
+  const startLabel = reservation
+    ? formatDateTime(reservation.fechaInicio)
+    : invite
+      ? formatShortDate(invite.startDate)
+      : '—';
+  const endLabel = reservation
+    ? formatDateTime(reservation.fechaFin)
+    : invite
+      ? formatShortDate(invite.endDate)
+      : '—';
+
+  return (
+    <div className="space-y-5">
+      <div className="rounded-2xl border border-emerald-200 bg-emerald-50 p-5 text-center">
+        <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-emerald-600 text-white shadow-sm">
+          <CheckCircle2 className="h-6 w-6" />
+        </div>
+        <h2 className="mt-3 text-lg font-bold text-emerald-950">
+          {alreadyRedeemed ? 'Parking Pass Already Registered' : 'Parking Spot Confirmed!'}
+        </h2>
+        <p className="mt-1 text-xs text-emerald-800">
+          {alreadyRedeemed
+            ? 'This visitor invitation was already redeemed. Here is your active Equinsa parking pass.'
+            : 'Your vehicle license plate has been registered in the Equinsa Parking system.'}
+        </p>
+      </div>
+
+      {/* Pass Ticket */}
+      <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
+        <div className="flex items-center justify-between bg-slate-900 px-5 py-4 text-white">
+          <div>
+            <p className="text-[11px] font-semibold uppercase tracking-wider text-slate-400">
+              Equinsa Localizador
+            </p>
+            <p className="mt-0.5 font-mono text-2xl font-extrabold tracking-wider text-white">
+              {localizador}
+            </p>
+          </div>
+          <div className="text-right">
+            <p className="text-[11px] font-semibold uppercase tracking-wider text-slate-400">
+              Plaza Asignada
+            </p>
+            <p className="mt-0.5 font-mono text-lg font-bold text-emerald-400">{plaza}</p>
+          </div>
+        </div>
+
+        <div className="space-y-4 p-5 text-sm">
+          <div className="grid gap-3 sm:grid-cols-2">
+            <div>
+              <span className="text-xs font-medium text-slate-500">Visitor / Titular</span>
+              <p className="font-semibold text-slate-900">
+                {reservation?.titular || invite?.visitorName || 'REWE Visitor'}
+              </p>
+            </div>
+            <div>
+              <span className="text-xs font-medium text-slate-500">Host</span>
+              <p className="font-semibold text-slate-900">{invite?.hostName || 'REWE Host'}</p>
+            </div>
+          </div>
+
+          <div className="rounded-xl border border-slate-100 bg-slate-50 p-3.5 text-xs">
+            <div className="font-semibold text-slate-700">Valid Access Window</div>
+            <div className="mt-1 text-slate-600">
+              <span className="font-medium text-slate-900">{startLabel}</span> →{' '}
+              <span className="font-medium text-slate-900">{endLabel}</span>
+            </div>
+            {invite && (
+              <div className="mt-0.5 text-slate-500">
+                Duration: {invite.durationDays} {invite.durationDays === 1 ? 'day' : 'days'}
+              </div>
+            )}
+          </div>
+
+          {plates.length > 0 && (
+            <div>
+              <span className="text-xs font-medium text-slate-500">Registered License Plate(s)</span>
+              <div className="mt-1.5 flex flex-wrap gap-2">
+                {plates.map((plate) => (
+                  <span key={plate} className="plate-chip px-3 py-1 text-sm">
+                    {plate}
+                  </span>
+                ))}
+              </div>
+            </div>
+          )}
+
+          <div className="rounded-xl border border-blue-100 bg-blue-50/70 p-4 text-xs text-blue-950">
+            <div className="flex items-center gap-1.5 font-semibold">
+              <MapPin className="h-4 w-4 text-blue-700" />
+              Arrival Instructions · Málaga TechPark PTA (I+D6)
+            </div>
+            <ul className="mt-2 list-disc space-y-1 pl-4 text-blue-900">
+              <li>Drive up to the REWE / Building I+D6 Equinsa barrier camera.</li>
+              <li>
+                License plate recognition (LPR) will automatically open the barrier for your
+                registered plate(s).
+              </li>
+              <li>
+                Keep your <span className="font-mono font-bold">{localizador}</span> code handy in
+                case security requests verification at reception.
+              </li>
+            </ul>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+export function VisitorPage() {
+  const { token = '' } = useParams<{ token: string }>();
+  const [lookup, setLookup] = useState<PublicInviteLookup | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState<string | null>(null);
+
+  const [visitorName, setVisitorName] = useState('');
+  const [plates, setPlates] = useState<string[]>(['']);
+  const [email, setEmail] = useState('');
+  const [company, setCompany] = useState('');
+  const [submitting, setSubmitting] = useState(false);
+  const [submitError, setSubmitError] = useState<string | null>(null);
+  const [confirmed, setConfirmed] = useState<{
+    reservation: Reservation;
+    invite: VisitorInvite;
+  } | null>(null);
+
+  useEffect(() => {
+    let active = true;
+    const fetchInvite = async () => {
+      setLoading(true);
+      setLoadError(null);
+      try {
+        const data = await parkingApi.getPublicInvite(token);
+        if (!active) return;
+        setLookup(data);
+        if (data.invite?.visitorName) {
+          setVisitorName(data.invite.visitorName);
+        }
+      } catch (err) {
+        if (!active) return;
+        setLoadError(
+          err instanceof Error ? err.message : 'Unable to verify this parking invitation.'
+        );
+      } finally {
+        if (active) setLoading(false);
+      }
+    };
+    void fetchInvite();
+    return () => {
+      active = false;
+    };
+  }, [token]);
+
+  const handlePlateChange = (index: number, value: string) => {
+    const clean = normalizePlate(value);
+    setPlates((prev) => prev.map((item, idx) => (idx === index ? clean : item)));
+  };
+
+  const handleAddSecondPlate = () => {
+    if (plates.length < 2) {
+      setPlates((prev) => [...prev, '']);
+    }
+  };
+
+  const handleRemoveSecondPlate = () => {
+    if (plates.length > 1) {
+      setPlates((prev) => prev.slice(0, 1));
+    }
+  };
+
+  const handleSubmit = async (e: FormEvent) => {
+    e.preventDefault();
+    setSubmitError(null);
+    const cleanedPlates = plates.map((p) => normalizePlate(p)).filter(Boolean);
+    if (!visitorName.trim()) {
+      setSubmitError('Please enter your full name.');
+      return;
+    }
+    if (cleanedPlates.length === 0) {
+      setSubmitError('Please enter at least one valid vehicle license plate.');
+      return;
+    }
+
+    setSubmitting(true);
+    try {
+      const result = await parkingApi.redeemPublicInvite(token, {
+        visitorName: visitorName.trim(),
+        matriculas: cleanedPlates,
+        email: email.trim() || undefined,
+        company: company.trim() || undefined,
+      });
+      setConfirmed(result);
+    } catch (err) {
+      setSubmitError(
+        err instanceof Error ? err.message : 'Unable to complete parking reservation.'
+      );
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  const invite = lookup?.invite;
+  const availability = lookup?.availability;
+  const isRedeemed = invite?.status === 'redeemed';
+  const isExpiredOrRevoked = invite?.status === 'expired' || invite?.status === 'revoked';
+  const isFull = availability ? !availability.canReserve : false;
+
+  return (
+    <div className="min-h-screen bg-slate-100 px-4 py-6 sm:py-10">
+      <div className="mx-auto max-w-lg space-y-5">
+        {/* Standalone REWE Brand Header */}
+        <header className="flex items-center justify-between rounded-2xl border border-slate-200 bg-white px-5 py-4 shadow-sm">
+          <div className="flex items-center gap-3">
+            <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-rewe-red font-extrabold text-white shadow-sm">
+              R
+            </div>
+            <div>
+              <h1 className="text-base font-bold text-slate-900">
+                REWE <span className="text-rewe-red">ParkingTA</span>
+              </h1>
+              <p className="text-xs text-slate-500">Visitor Parking Self-Service</p>
+            </div>
+          </div>
+
+          <span className="inline-flex items-center gap-1 rounded-full border border-rewe-border bg-rewe-light px-2.5 py-1 text-[11px] font-semibold text-rewe-red">
+            <ShieldCheck className="h-3.5 w-3.5" />
+            PTA Málaga
+          </span>
+        </header>
+
+        {/* Body */}
+        {loading ? (
+          <div className="rounded-2xl border border-slate-200 bg-white p-10 text-center text-sm text-slate-500 shadow-sm">
+            Verifying your parking invitation…
+          </div>
+        ) : loadError || !lookup || (!lookup.valid && !invite) ? (
+          <div className="rounded-2xl border border-red-200 bg-white p-6 text-center shadow-sm">
+            <AlertCircle className="mx-auto h-10 w-10 text-rewe-red" />
+            <h2 className="mt-3 text-base font-bold text-slate-900">Invalid Parking Link</h2>
+            <p className="mt-1 text-sm text-slate-600">
+              {loadError || lookup?.reason || 'This visitor parking link could not be found.'}
+            </p>
+            <p className="mt-3 text-xs text-slate-400">
+              Please contact your REWE host for a fresh invitation link.
+            </p>
+          </div>
+        ) : confirmed ? (
+          <ConfirmationPass invite={confirmed.invite} reservation={confirmed.reservation} />
+        ) : isRedeemed && invite ? (
+          <ConfirmationPass
+            invite={invite}
+            reservation={lookup.reservation}
+            alreadyRedeemed
+          />
+        ) : !lookup.valid || isExpiredOrRevoked ? (
+          <div className="rounded-2xl border border-amber-200 bg-white p-6 text-center shadow-sm">
+            <AlertCircle className="mx-auto h-10 w-10 text-amber-600" />
+            <h2 className="mt-3 text-base font-bold text-slate-900">
+              {invite?.status === 'revoked'
+                ? 'Invitation Revoked'
+                : invite?.status === 'expired'
+                  ? 'Invitation Expired'
+                  : 'Invitation Unavailable'}
+            </h2>
+            <p className="mt-1 text-sm text-slate-600">
+              {lookup.reason ||
+                'This visitor parking invitation is no longer active. Please reach out to your REWE host.'}
+            </p>
+            {invite && (
+              <div className="mt-4 rounded-xl bg-slate-50 px-4 py-3 text-xs text-slate-500">
+                Host: <span className="font-semibold text-slate-700">{invite.hostName}</span> ·
+                Window: {formatShortDate(invite.startDate)} – {formatShortDate(invite.endDate)}
+              </div>
+            )}
+          </div>
+        ) : (
+          <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
+            {/* Invitation Details Banner */}
+            <div className="border-b border-slate-100 bg-slate-50/70 p-5">
+              <div className="flex items-start justify-between gap-3">
+                <div>
+                  <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-500">
+                    <UserCheck className="h-3.5 w-3.5 text-rewe-red" />
+                    Invited by {invite?.hostName}
+                  </span>
+                  <h2 className="mt-1 text-lg font-bold text-slate-900">
+                    Register Your Vehicle
+                  </h2>
+                </div>
+                {availability && (
+                  <span
+                    className={`shrink-0 rounded-full px-2.5 py-1 text-xs font-semibold ${
+                      isFull
+                        ? 'bg-red-100 text-red-700'
+                        : 'bg-emerald-100 text-emerald-700'
+                    }`}
+                  >
+                    {isFull
+                      ? 'Lot Full'
+                      : `${availability.availableSpotsForWindow} spot${
+                          availability.availableSpotsForWindow === 1 ? '' : 's'
+                        } free`}
+                  </span>
+                )}
+              </div>
+
+              {invite && (
+                <div className="mt-3 flex flex-wrap items-center gap-2 rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-xs text-slate-700">
+                  <CalendarRange className="h-4 w-4 text-rewe-red" />
+                  <span>
+                    <strong className="text-slate-900">
+                      {formatShortDate(invite.startDate)}
+                    </strong>{' '}
+                    to{' '}
+                    <strong className="text-slate-900">{formatShortDate(invite.endDate)}</strong>
+                  </span>
+                  <span className="rounded bg-slate-100 px-1.5 py-0.5 font-semibold text-slate-600">
+                    {invite.durationDays} {invite.durationDays === 1 ? 'day' : 'days'}
+                  </span>
+                </div>
+              )}
+
+              {invite?.notes && (
+                <p className="mt-2 text-xs text-slate-500">Note: {invite.notes}</p>
+              )}
+            </div>
+
+            {/* Full Lot Notice or Registration Form */}
+            {isFull ? (
+              <div className="p-6 text-center">
+                <AlertCircle className="mx-auto h-10 w-10 text-rewe-red" />
+                <h3 className="mt-3 text-base font-bold text-slate-900">
+                  No Parking Spots Available
+                </h3>
+                <p className="mt-1 text-sm text-slate-600">
+                  All {availability?.totalSpots} REWE spaces at Málaga TechPark PTA are currently
+                  occupied or reserved for this window.
+                </p>
+                <p className="mt-3 text-xs text-slate-500">
+                  Please contact <span className="font-semibold">{invite?.hostName}</span> for
+                  alternative visitor parking arrangements.
+                </p>
+              </div>
+            ) : (
+              <form onSubmit={handleSubmit} className="space-y-4 p-5">
+                <div>
+                  <label
+                    htmlFor="visitor-name"
+                    className="mb-1 block text-xs font-semibold text-slate-700"
+                  >
+                    Full Name *
+                  </label>
+                  <input
+                    id="visitor-name"
+                    type="text"
+                    required
+                    value={visitorName}
+                    onChange={(e) => setVisitorName(e.target.value)}
+                    placeholder="e.g. Laura Martínez"
+                    className="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm text-slate-900 focus:border-rewe-red focus:outline-none focus:ring-2 focus:ring-rewe-red/20"
+                  />
+                </div>
+
+                <div className="space-y-2">
+                  <div className="flex items-center justify-between">
+                    <label
+                      htmlFor="visitor-plate-0"
+                      className="block text-xs font-semibold text-slate-700"
+                    >
+                      Vehicle License Plate(s) *
+                    </label>
+                    {plates.length < 2 && (
+                      <button
+                        type="button"
+                        onClick={handleAddSecondPlate}
+                        className="inline-flex items-center gap-1 text-xs font-semibold text-rewe-red hover:text-rewe-dark"
+                      >
+                        <Plus className="h-3.5 w-3.5" />
+                        Add second plate
+                      </button>
+                    )}
+                  </div>
+
+                  {plates.map((plate, index) => (
+                    <div key={index} className="flex items-center gap-2">
+                      <div className="relative flex-1">
+                        <Car className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
+                        <input
+                          id={`visitor-plate-${index}`}
+                          type="text"
+                          required={index === 0}
+                          value={plate}
+                          onChange={(e) => handlePlateChange(index, e.target.value)}
+                          placeholder={index === 0 ? '1234ABC' : '5678XYZ (optional)'}
+                          className="w-full rounded-xl border border-slate-300 py-2.5 pl-10 pr-3 font-mono text-sm font-semibold uppercase tracking-wider text-slate-900 focus:border-rewe-red focus:outline-none focus:ring-2 focus:ring-rewe-red/20"
+                        />
+                      </div>
+                      {index === 1 && (
+                        <button
+                          type="button"
+                          onClick={handleRemoveSecondPlate}
+                          aria-label="Remove second plate"
+                          className="rounded-xl border border-slate-200 p-2.5 text-slate-400 hover:bg-slate-50 hover:text-red-600"
+                        >
+                          <Trash2 className="h-4 w-4" />
+                        </button>
+                      )}
+                    </div>
+                  ))}
+                  <p className="text-[11px] text-slate-400">
+                    Used by the Málaga TechPark PTA barrier camera for automatic entry.
+                  </p>
+                </div>
+
+                <div className="grid gap-3 sm:grid-cols-2">
+                  <div>
+                    <label
+                      htmlFor="visitor-email"
+                      className="mb-1 block text-xs font-semibold text-slate-700"
+                    >
+                      Email <span className="font-normal text-slate-400">(optional)</span>
+                    </label>
+                    <input
+                      id="visitor-email"
+                      type="email"
+                      value={email}
+                      onChange={(e) => setEmail(e.target.value)}
+                      placeholder="name@company.com"
+                      className="w-full rounded-xl border border-slate-300 px-3.5 py-2 text-sm text-slate-900 focus:border-rewe-red focus:outline-none focus:ring-2 focus:ring-rewe-red/20"
+                    />
+                  </div>
+                  <div>
+                    <label
+                      htmlFor="visitor-company"
+                      className="mb-1 block text-xs font-semibold text-slate-700"
+                    >
+                      Company <span className="font-normal text-slate-400">(optional)</span>
+                    </label>
+                    <input
+                      id="visitor-company"
+                      type="text"
+                      value={company}
+                      onChange={(e) => setCompany(e.target.value)}
+                      placeholder="Partner GmbH"
+                      className="w-full rounded-xl border border-slate-300 px-3.5 py-2 text-sm text-slate-900 focus:border-rewe-red focus:outline-none focus:ring-2 focus:ring-rewe-red/20"
+                    />
+                  </div>
+                </div>
+
+                {submitError && (
+                  <div className="rounded-xl border border-red-200 bg-red-50 px-3.5 py-2.5 text-xs font-medium text-red-700">
+                    {submitError}
+                  </div>
+                )}
+
+                <button
+                  type="submit"
+                  disabled={submitting}
+                  className="w-full rounded-xl bg-rewe-red px-4 py-3 text-sm font-semibold text-white shadow-sm transition hover:bg-rewe-dark active:scale-[0.99] disabled:opacity-60"
+                >
+                  {submitting ? 'Confirming Spot…' : 'Confirm Parking Reservation'}
+                </button>
+              </form>
+            )}
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}

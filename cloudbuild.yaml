@@ -1,0 +1,75 @@
+substitutions:
+  _REGION: europe-southwest1
+  _PARKING_READER_SERVICE: parking-reader-service
+  _WEBSERVICE: parking-webservice
+
+steps:
+  # 1. Build and push ParkingReader Service
+  - name: 'gcr.io/cloud-builders/docker'
+    args:
+      - 'build'
+      - '-t'
+      - 'gcr.io/$PROJECT_ID/${_PARKING_READER_SERVICE}:$BUILD_ID'
+      - '-t'
+      - 'gcr.io/$PROJECT_ID/${_PARKING_READER_SERVICE}:latest'
+      - './services/parking-reader-service'
+
+  - name: 'gcr.io/cloud-builders/docker'
+    args:
+      - 'push'
+      - 'gcr.io/$PROJECT_ID/${_PARKING_READER_SERVICE}:$BUILD_ID'
+
+  # 2. Deploy ParkingReader to Cloud Run
+  - name: 'gcr.io/google.com/cloudsdktool/cloud-sdk'
+    entrypoint: gcloud
+    args:
+      - 'run'
+      - 'deploy'
+      - '${_PARKING_READER_SERVICE}'
+      - '--image'
+      - 'gcr.io/$PROJECT_ID/${_PARKING_READER_SERVICE}:$BUILD_ID'
+      - '--region'
+      - '${_REGION}'
+      - '--platform'
+      - 'managed'
+      - '--port'
+      - '8080'
+      - '--allow-unauthenticated'
+
+  # 3. Build and push WebService PWA
+  - name: 'gcr.io/cloud-builders/docker'
+    args:
+      - 'build'
+      - '-t'
+      - 'gcr.io/$PROJECT_ID/${_WEBSERVICE}:$BUILD_ID'
+      - '-t'
+      - 'gcr.io/$PROJECT_ID/${_WEBSERVICE}:latest'
+      - './services/webservice'
+
+  - name: 'gcr.io/cloud-builders/docker'
+    args:
+      - 'push'
+      - 'gcr.io/$PROJECT_ID/${_WEBSERVICE}:$BUILD_ID'
+
+  # 4. Deploy WebService to Cloud Run
+  - name: 'gcr.io/google.com/cloudsdktool/cloud-sdk'
+    entrypoint: gcloud
+    args:
+      - 'run'
+      - 'deploy'
+      - '${_WEBSERVICE}'
+      - '--image'
+      - 'gcr.io/$PROJECT_ID/${_WEBSERVICE}:$BUILD_ID'
+      - '--region'
+      - '${_REGION}'
+      - '--platform'
+      - 'managed'
+      - '--port'
+      - '8080'
+      - '--allow-unauthenticated'
+
+images:
+  - 'gcr.io/$PROJECT_ID/${_PARKING_READER_SERVICE}:$BUILD_ID'
+  - 'gcr.io/$PROJECT_ID/${_PARKING_READER_SERVICE}:latest'
+  - 'gcr.io/$PROJECT_ID/${_WEBSERVICE}:$BUILD_ID'
+  - 'gcr.io/$PROJECT_ID/${_WEBSERVICE}:latest'
