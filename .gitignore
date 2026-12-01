@@ -1,0 +1,9 @@
+# Environment variables (contains secrets/tokens)
+.env
+.env.*
+!.env.example
+
+# Logs and system files
+*.log
+.DS_Store
+Thumbs.db
