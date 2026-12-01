@@ -1,0 +1,245 @@
+openapi: 3.0.3
+info:
+  title: ParkingReader API Service
+  version: 1.0.0
+  description: >
+    Internal API service that communicates with the third-party parking provider
+    and exposes real-time parking occupancy, status, and reservation capabilities
+    to the Rewe Digital Spain (Malaga) WebService.
+servers:
+  - url: http://localhost:4001
+    description: Local ParkingReader Service
+
+paths:
+  /api/v1/health:
+    get:
+      summary: Health check
+      responses:
+        '200':
+          description: Service is healthy
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  status:
+                    type: string
+                    example: "ok"
+                  timestamp:
+                    type: string
+                    format: date-time
+
+  /api/v1/parking/status:
+    get:
+      summary: Get real-time parking occupancy status
+      description: Returns total, occupied, and available slots, plus full status.
+      responses:
+        '200':
+          description: Real-time parking metrics
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ParkingStatus'
+
+  /api/v1/parking/slots:
+    get:
+      summary: List individual parking slots
+      parameters:
+        - name: status
+          in: query
+          required: false
+          schema:
+            type: string
+            enum: [available, occupied, reserved, maintenance]
+      responses:
+        '200':
+          description: Array of slots
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/ParkingSlot'
+
+  /api/v1/parking/reservations:
+    post:
+      summary: Create guest or employee reservation with third-party system
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateReservationRequest'
+      responses:
+        '201':
+          description: Reservation created successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Reservation'
+        '409':
+          description: Parking is full or slot unavailable
+
+  /api/v1/parking/reservations/{id}:
+    get:
+      summary: Get reservation details
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Reservation found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Reservation'
+        '404':
+          description: Reservation not found
+
+    delete:
+      summary: Cancel reservation
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Reservation cancelled
+
+components:
+  schemas:
+    ParkingStatus:
+      type: object
+      required:
+        - totalSlots
+        - availableSlots
+        - occupiedSlots
+        - isFull
+        - lastUpdated
+      properties:
+        totalSlots:
+          type: integer
+          example: 50
+        availableSlots:
+          type: integer
+          example: 8
+        occupiedSlots:
+          type: integer
+          example: 42
+        reservedSlots:
+          type: integer
+          example: 2
+        isFull:
+          type: boolean
+          example: false
+        lastUpdated:
+          type: string
+          format: date-time
+
+    ParkingSlot:
+      type: object
+      required:
+        - id
+        - code
+        - status
+        - floor
+      properties:
+        id:
+          type: string
+          example: "slot-01"
+        code:
+          type: string
+          example: "P-101"
+        floor:
+          type: integer
+          example: -1
+        type:
+          type: string
+          enum: [standard, electric, disabled]
+          example: "standard"
+        status:
+          type: string
+          enum: [available, occupied, reserved, maintenance]
+          example: "available"
+
+    CreateReservationRequest:
+      type: object
+      required:
+        - guestName
+        - guestEmail
+        - startTime
+        - endTime
+      properties:
+        guestName:
+          type: string
+          example: "Carlos Mendez"
+        guestEmail:
+          type: string
+          format: email
+          example: "carlos.mendez@example.com"
+        licensePlate:
+          type: string
+          example: "1234-XYZ"
+        startTime:
+          type: string
+          format: date-time
+          example: "2026-12-02T09:00:00Z"
+        endTime:
+          type: string
+          format: date-time
+          example: "2026-12-02T18:00:00Z"
+        requestedBy:
+          type: string
+          example: "alejandro@rewe-digital.es"
+        notes:
+          type: string
+          example: "Guest visiting Malaga office"
+
+    Reservation:
+      type: object
+      required:
+        - id
+        - guestName
+        - guestEmail
+        - slotCode
+        - startTime
+        - endTime
+        - status
+        - shareableLink
+      properties:
+        id:
+          type: string
+          example: "res-9817"
+        guestName:
+          type: string
+          example: "Carlos Mendez"
+        guestEmail:
+          type: string
+          example: "carlos.mendez@example.com"
+        licensePlate:
+          type: string
+          example: "1234-XYZ"
+        slotCode:
+          type: string
+          example: "P-105"
+        startTime:
+          type: string
+          format: date-time
+        endTime:
+          type: string
+          format: date-time
+        status:
+          type: string
+          enum: [confirmed, cancelled, expired]
+          example: "confirmed"
+        shareableLink:
+          type: string
+          example: "https://parking.malaga.rewe-digital.es/reserve/pass-9817"
+        createdAt:
+          type: string
+          format: date-time

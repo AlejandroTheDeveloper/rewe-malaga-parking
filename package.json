@@ -1,0 +1,15 @@
+{
+  "name": "parking-management-monorepo",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Rewe Digital Spain (Malaga) Parking Management System",
+  "workspaces": [
+    "services/*"
+  ],
+  "scripts": {
+    "start:reader": "npm --prefix services/parking-reader-service run start",
+    "dev:reader": "npm --prefix services/parking-reader-service run dev",
+    "start:web": "npm --prefix services/webservice run start",
+    "dev:web": "npm --prefix services/webservice run dev"
+  }
+}
