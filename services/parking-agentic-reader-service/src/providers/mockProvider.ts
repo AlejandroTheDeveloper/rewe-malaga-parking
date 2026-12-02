@@ -16,7 +16,8 @@ import {
   type ParkingStatsResponse,
   type ParkingStatus,
   type Reservation,
-  type SlotStatus,
+  type SlotCountsSummary,
+  type SlotType,
 } from "../types.js";
 import { Mutex } from "../utils/mutex.js";
 import { TtlCache } from "../utils/ttlCache.js";
@@ -32,6 +33,54 @@ interface SiteMockState {
   passes: ScrapedPass[];
   reservations: Map<string, DetailedReservation>;
   nextSeq: number;
+}
+
+function computeSlotCounts(slots: ParkingSlot[]): SlotCountsSummary {
+  const avail = slots.filter((s) => s.status === "available");
+  return {
+    total: slots.length,
+    available: {
+      total: avail.length,
+      standard: avail.filter((s) => s.type === "standard").length,
+      electric: avail.filter((s) => s.type === "electric").length,
+      disabled: avail.filter((s) => s.type === "disabled").length,
+    },
+  };
+}
+
+function selectAvailableSlotByType(
+  slots: ParkingSlot[],
+  input: CreateReservationRequest,
+  siteName: string
+): ParkingSlot {
+  const requestedType: SlotType = input.vehicleType ?? "standard";
+  let candidate = slots.find(
+    (s) => s.status === "available" && s.type === requestedType
+  );
+
+  // Preserve compatibility with synthetic snapshots that omit standard bays altogether
+  if (
+    !candidate &&
+    input.vehicleType === undefined &&
+    !slots.some((s) => s.type === "standard")
+  ) {
+    candidate = slots.find((s) => s.status === "available");
+  }
+
+  if (!candidate) {
+    const typeLabel =
+      requestedType === "electric"
+        ? "electric (EV)"
+        : requestedType === "disabled"
+          ? "accessible (PMR)"
+          : "standard";
+    throw new ApiError(
+      409,
+      "PARKING_FULL",
+      `No available ${typeLabel} parking slots at '${siteName}'`
+    );
+  }
+  return candidate;
 }
 
 function createInitialPasses(): ScrapedPass[] {
@@ -165,7 +214,14 @@ export class MockParkingProvider implements ParkingReaderProvider {
         status: r.status,
       }));
 
-    return buildSlotsAndStatus(site, state.passes, activeReservations);
+    const built = buildSlotsAndStatus(site, state.passes, activeReservations);
+    return {
+      slots: built.slots,
+      status: {
+        ...built.status,
+        slotCounts: computeSlotCounts(built.slots),
+      },
+    };
   }
 
   async getStatus(site: SiteProfile, options?: ReadOptions): Promise<ParkingStatus> {
@@ -282,17 +338,8 @@ export class MockParkingProvider implements ParkingReaderProvider {
     return this.mutex.runExclusive(async () => {
       const state = this.getOrCreateState(site);
       const snap = this.computeSnapshot(site);
-      const freeSlot = snap.slots.find(
-        (s: { status: SlotStatus }) => s.status === "available"
-      );
-
-      if (!freeSlot || snap.status.availableSlots <= 0) {
-        throw new ApiError(
-          409,
-          "PARKING_FULL",
-          `No available parking slots at '${site.name}'`
-        );
-      }
+      const requestedType: SlotType = input.vehicleType ?? "standard";
+      const freeSlot = selectAvailableSlotByType(snap.slots, input, site.name);
 
       const id = `REWE-${state.nextSeq++}`;
       const createdAt = new Date().toISOString();
@@ -304,6 +351,7 @@ export class MockParkingProvider implements ParkingReaderProvider {
         titular: input.guestName,
         guestName: input.guestName,
         guestEmail: input.guestEmail,
+        vehicleType: requestedType,
         slotCode: freeSlot.code,
         plazaAsignada: freeSlot.code,
         startTime: input.startTime,
@@ -324,6 +372,7 @@ export class MockParkingProvider implements ParkingReaderProvider {
         guestName: input.guestName,
         guestEmail: input.guestEmail,
         ...(input.licensePlate ? { licensePlate: input.licensePlate } : {}),
+        vehicleType: requestedType,
         slotCode: freeSlot.code,
         startTime: input.startTime,
         endTime: input.endTime,
@@ -344,6 +393,7 @@ export class MockParkingProvider implements ParkingReaderProvider {
       guestName: r.guestName,
       guestEmail: r.guestEmail,
       ...(r.matriculas[0] ? { licensePlate: r.matriculas[0] } : {}),
+      ...(r.vehicleType ? { vehicleType: r.vehicleType } : {}),
       slotCode: r.slotCode,
       startTime: r.startTime,
       endTime: r.endTime,
@@ -375,6 +425,7 @@ export class MockParkingProvider implements ParkingReaderProvider {
         guestName: updated.guestName,
         guestEmail: updated.guestEmail,
         ...(updated.matriculas[0] ? { licensePlate: updated.matriculas[0] } : {}),
+        ...(updated.vehicleType ? { vehicleType: updated.vehicleType } : {}),
         slotCode: updated.slotCode,
         startTime: updated.startTime,
         endTime: updated.endTime,

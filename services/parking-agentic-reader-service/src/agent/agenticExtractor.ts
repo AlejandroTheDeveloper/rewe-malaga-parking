@@ -41,12 +41,201 @@ export interface AgenticExtractionResult {
   suggestedSelectors?: Partial<SiteSelectors>;
 }
 
+const SECRET_KV_REGEX =
+  /\b(password|passwd|pwd|secret|token|api[_-]?key|apikey|authorization|clave|contrase[nñ]a)(\s*[:=]\s*)([^\s,;'"&]+)/gi;
+const BEARER_REGEX = /\bbearer\s+[A-Za-z0-9\-._~+/]+=*/gi;
+const URL_CREDS_REGEX = /\b(https?:\/\/)([^:\s/@]+):([^@\s/]+)@/gi;
+const EMAIL_REGEX = /\b[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}\b/g;
+const PLATE_CONTEXT_REGEX =
+  /\b(matr[ií]cula(?:s)?|license[\s_-]*plate|plate|veh[ií]culo)\b(\s*[:=]\s*|\s+)([A-Za-z0-9]{2,4}[\s-]?[A-Za-z0-9]{2,5})\b/gi;
+const PLATE_PATTERNS: RegExp[] = [
+  /\b\d{4}[\s-][A-Z]{3}\b/g,
+  /\b\d{4}[A-Za-z]{3}\b/g,
+  /\b[A-Z]{3}\d{3,4}\b/g,
+  /\b[A-Z]{1,2}[\s-]\d{4}[\s-][A-Z]{1,2}\b/g,
+  /\b[A-Z]{2}\d{3}[A-Z]{2}\b/g,
+];
+
+function escapeRegExp(value: string): string {
+  return value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+}
+
+function isPlaceholderValue(value: string): boolean {
+  const normalized = value.trim().toLowerCase();
+  return (
+    !normalized ||
+    normalized === "-" ||
+    normalized === "—" ||
+    normalized === "n/a" ||
+    normalized === "none" ||
+    /^\[(?:plate|email|person|redacted_secret)(?:_\d+)?\]$/i.test(normalized)
+  );
+}
+
+class PiiTokenizer {
+  private readonly plateMap = new Map<string, string>();
+  private readonly emailMap = new Map<string, string>();
+  private readonly personMap = new Map<string, string>();
+  private readonly personOriginals = new Map<string, string>();
+
+  getPlateToken(rawPlate: string): string {
+    const key = rawPlate.trim().toUpperCase();
+    const existing = this.plateMap.get(key);
+    if (existing) return existing;
+    const token = `[PLATE_${this.plateMap.size + 1}]`;
+    this.plateMap.set(key, token);
+    return token;
+  }
+
+  getEmailToken(rawEmail: string): string {
+    const key = rawEmail.trim().toLowerCase();
+    const existing = this.emailMap.get(key);
+    if (existing) return existing;
+    const token = `[EMAIL_${this.emailMap.size + 1}]`;
+    this.emailMap.set(key, token);
+    return token;
+  }
+
+  getPersonToken(rawName: string): string {
+    const cleaned = rawName.trim().replace(/\s+/g, " ");
+    const key = cleaned.toLowerCase();
+    const existing = this.personMap.get(key);
+    if (existing) return existing;
+    const token = `[PERSON_${this.personMap.size + 1}]`;
+    this.personMap.set(key, token);
+    this.personOriginals.set(cleaned, token);
+    return token;
+  }
+
+  scrubText(text: string): string {
+    if (!text) return text;
+
+    let out = text
+      .replace(URL_CREDS_REGEX, "$1[REDACTED_SECRET]@")
+      .replace(BEARER_REGEX, "Bearer [REDACTED_SECRET]")
+      .replace(SECRET_KV_REGEX, "$1$2[REDACTED_SECRET]")
+      .replace(EMAIL_REGEX, (match) => this.getEmailToken(match))
+      .replace(PLATE_CONTEXT_REGEX, (full, label: string, sep: string, candidate: string) => {
+        if (!/\d/.test(candidate) || /^\[/.test(candidate)) {
+          return full;
+        }
+        return `${label}${sep}${this.getPlateToken(candidate)}`;
+      });
+
+    for (const pattern of PLATE_PATTERNS) {
+      out = out.replace(pattern, (match) => this.getPlateToken(match));
+    }
+
+    if (this.personOriginals.size > 0) {
+      const entries = Array.from(this.personOriginals.entries()).sort(
+        (a, b) => b[0].length - a[0].length
+      );
+      for (const [original, token] of entries) {
+        const pattern = new RegExp(
+          `(?<![\\p{L}\\p{N}])${escapeRegExp(original).replace(/\s+/g, "\\s+")}(?![\\p{L}\\p{N}])`,
+          "giu"
+        );
+        out = out.replace(pattern, token);
+      }
+    }
+
+    return out;
+  }
+}
+
+/**
+ * Scrubs license plates, email addresses, and credential-like strings from free text
+ * using deterministic placeholders ([PLATE_1], [EMAIL_1], [REDACTED_SECRET]).
+ */
+export function scrubPiiText(text: string): string {
+  const tokenizer = new PiiTokenizer();
+  return tokenizer.scrubText(text);
+}
+
+/**
+ * Returns a deep-sanitized copy of a DomSnapshot safe for transmission to external LLMs.
+ * Tokenizes person names in Titular/Nombre columns, license plates, emails, and credentials.
+ */
+export function sanitizeSnapshotForLlm(snapshot: DomSnapshot): DomSnapshot {
+  const tokenizer = new PiiTokenizer();
+
+  const tables: DomTableSnapshot[] = snapshot.tables.map((table) => {
+    const personCols = new Set<number>();
+    const plateCols = new Set<number>();
+
+    table.headers.forEach((header, idx) => {
+      const lower = header.toLowerCase();
+      if (/titular|nombre|name|guest|visitor|invitado|empleado|employee|host|anfitri/.test(lower)) {
+        personCols.add(idx);
+      }
+      if (/matr|plate|veh[ií]cul/.test(lower)) {
+        plateCols.add(idx);
+      }
+    });
+
+    const rows = table.rows.map((row) =>
+      row.map((cell, idx) => {
+        if (personCols.has(idx)) {
+          const scrubbed = tokenizer.scrubText(cell).trim();
+          if (isPlaceholderValue(scrubbed)) {
+            return scrubbed || cell;
+          }
+          return tokenizer.getPersonToken(scrubbed);
+        }
+
+        if (plateCols.has(idx)) {
+          const scrubbed = tokenizer.scrubText(cell);
+          return scrubbed
+            .split(/([,;]+)/)
+            .map((part) => {
+              if (!part || /^[,;]+$/.test(part)) return part;
+              const trimmed = part.trim();
+              if (isPlaceholderValue(trimmed)) return part;
+              if (/^[A-Za-z0-9-]{4,12}$/.test(trimmed) && /\d/.test(trimmed)) {
+                return part.replace(trimmed, tokenizer.getPlateToken(trimmed));
+              }
+              return part;
+            })
+            .join("");
+        }
+
+        return tokenizer.scrubText(cell);
+      })
+    );
+
+    return {
+      id: table.id,
+      headers: table.headers.map((h) => tokenizer.scrubText(h)),
+      rows,
+    };
+  });
+
+  const controls: DomControlSnapshot[] = snapshot.controls.map((ctrl) => ({
+    ...ctrl,
+    text: ctrl.text !== undefined ? tokenizer.scrubText(ctrl.text) : undefined,
+    placeholder:
+      ctrl.placeholder !== undefined ? tokenizer.scrubText(ctrl.placeholder) : undefined,
+    ariaLabel:
+      ctrl.ariaLabel !== undefined ? tokenizer.scrubText(ctrl.ariaLabel) : undefined,
+    selectorHint: tokenizer.scrubText(ctrl.selectorHint),
+  }));
+
+  return {
+    url: tokenizer.scrubText(snapshot.url),
+    title: tokenizer.scrubText(snapshot.title),
+    headings: snapshot.headings.map((h) => tokenizer.scrubText(h)),
+    tables,
+    controls,
+    textExcerpt: tokenizer.scrubText(snapshot.textExcerpt),
+  };
+}
+
 /**
  * Captures a compact, sanitized DOM/accessibility snapshot from a live Playwright page.
  * Password values and sensitive tokens are never included.
  */
 export async function captureDomSnapshot(page: Page): Promise<DomSnapshot> {
-  return page.evaluate(() => {
+  const rawSnapshot = await page.evaluate(() => {
     const headings = Array.from(
       document.querySelectorAll("h1, h2, h3, h4, [role='heading']")
     )
@@ -85,10 +274,18 @@ export async function captureDomSnapshot(page: Page): Promise<DomSnapshot> {
         const tag = el.tagName.toLowerCase();
         const inputEl = el as HTMLInputElement;
         const type = tag === "input" ? inputEl.type || "text" : undefined;
+        const isSensitiveInput =
+          type === "password" ||
+          type === "hidden" ||
+          (el.getAttribute("autocomplete") ?? "").toLowerCase().includes("password");
         const name = el.getAttribute("name") || undefined;
         const id = el.id || undefined;
-        const placeholder = el.getAttribute("placeholder") || undefined;
-        const ariaLabel = el.getAttribute("aria-label") || undefined;
+        const placeholder = isSensitiveInput
+          ? undefined
+          : el.getAttribute("placeholder") || undefined;
+        const ariaLabel = isSensitiveInput
+          ? undefined
+          : el.getAttribute("aria-label") || undefined;
         const text =
           tag === "button" || tag === "a"
             ? (el.textContent ?? "").replace(/\s+/g, " ").trim().slice(0, 80)
@@ -116,10 +313,18 @@ export async function captureDomSnapshot(page: Page): Promise<DomSnapshot> {
     const clone = document.body?.cloneNode(true) as HTMLElement | undefined;
     if (clone) {
       clone
-        .querySelectorAll("script, style, svg, noscript, input[type='password']")
+        .querySelectorAll(
+          "script, style, svg, noscript, input[type='password'], input[type='hidden']"
+        )
         .forEach((n) => n.remove());
+      clone.querySelectorAll("input, textarea, select").forEach((el) => {
+        el.removeAttribute("value");
+        if ("value" in el) {
+          (el as HTMLInputElement).value = "";
+        }
+      });
     }
-    const textExcerpt = (clone?.innerText ?? document.body?.innerText ?? "")
+    const textExcerpt = (clone?.innerText ?? "")
       .replace(/\s+/g, " ")
       .trim()
       .slice(0, 4000);
@@ -133,6 +338,22 @@ export async function captureDomSnapshot(page: Page): Promise<DomSnapshot> {
       textExcerpt,
     };
   });
+
+  const tokenizer = new PiiTokenizer();
+  return {
+    ...rawSnapshot,
+    url: tokenizer.scrubText(rawSnapshot.url),
+    controls: rawSnapshot.controls.map((ctrl) => ({
+      ...ctrl,
+      text: ctrl.text !== undefined ? tokenizer.scrubText(ctrl.text) : undefined,
+      placeholder:
+        ctrl.placeholder !== undefined ? tokenizer.scrubText(ctrl.placeholder) : undefined,
+      ariaLabel:
+        ctrl.ariaLabel !== undefined ? tokenizer.scrubText(ctrl.ariaLabel) : undefined,
+      selectorHint: tokenizer.scrubText(ctrl.selectorHint),
+    })),
+    textExcerpt: tokenizer.scrubText(rawSnapshot.textExcerpt),
+  };
 }
 
 /**
@@ -290,6 +511,7 @@ export class AgenticExtractor {
     site: SiteProfile,
     attempt: number
   ): Promise<AgenticExtractionResult | null> {
+    const sanitized = sanitizeSnapshotForLlm(snapshot);
     const prompt = [
       "You are a parking portal extraction agent. Extract structured parking occupancy data from the sanitized DOM snapshot.",
       `Site: ${site.name} (id: ${site.id}, tenant: ${site.tenant}, totalSlots: ${site.totalSlots})`,
@@ -325,11 +547,11 @@ export class AgenticExtractor {
       }),
       "Snapshot:",
       JSON.stringify({
-        url: snapshot.url,
-        title: snapshot.title,
-        headings: snapshot.headings,
-        tables: snapshot.tables,
-        textExcerpt: snapshot.textExcerpt.slice(0, 2500),
+        url: sanitized.url,
+        title: sanitized.title,
+        headings: sanitized.headings,
+        tables: sanitized.tables,
+        textExcerpt: sanitized.textExcerpt.slice(0, 2500),
       }),
     ]
       .filter(Boolean)
@@ -401,10 +623,11 @@ export class AgenticExtractor {
     snapshot: DomSnapshot,
     intent: "login" | "add_reservation" | "cancel_reservation"
   ): Promise<Partial<SiteSelectors> | null> {
+    const sanitized = sanitizeSnapshotForLlm(snapshot);
     const prompt = [
       `Identify Playwright CSS selectors from the controls list for intent '${intent}'.`,
       "Return ONLY JSON with any matching keys from: loginUsername, loginPassword, loginSubmit, addReservationButton, fieldGuestName, fieldStartTime, fieldEndTime, fieldLicensePlate, fieldSlotCode, fieldNotes, submitReservationButton, cancelReservationButton.",
-      `Controls: ${JSON.stringify(snapshot.controls)}`,
+      `Controls: ${JSON.stringify(sanitized.controls)}`,
     ].join("\n");
 
     const parsed = await this.generateJson(prompt);

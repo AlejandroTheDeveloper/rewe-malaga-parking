@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from 'react';
-import { ArrowRight, Lock, Mail, ShieldCheck, User, UserCog, UserPlus } from 'lucide-react';
+import { ArrowRight, Lock, Mail, Play, ShieldCheck, User, UserCog, UserPlus } from 'lucide-react';
 import { loginWithEmail, loginWithGoogle, registerWithEmail } from '../auth/firebase';
 import { ReweDigitalLogo } from '../components/ReweDigitalLogo';
 import type { AuthUser, UserRole } from '../types/parking';
@@ -21,8 +21,9 @@ export function LoginPage({
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [loading, setLoading] = useState(false);
-  const [switchingRole, setSwitchingRole] = useState<UserRole | null>(null);
+  const [switchingAction, setSwitchingAction] = useState<'preview' | UserRole | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const isBusy = loading || switchingAction !== null;
 
   const handleGoogleLogin = async () => {
     setError(null);
@@ -62,15 +63,15 @@ export function LoginPage({
     }
   };
 
-  const handleQuickDemo = async (role: UserRole) => {
+  const handleQuickDemo = async (role: UserRole, action: 'preview' | UserRole = role) => {
     setError(null);
-    setSwitchingRole(role);
+    setSwitchingAction(action);
     try {
       await onSwitchProfile(role);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Unable to enter demo profile.');
     } finally {
-      setSwitchingRole(null);
+      setSwitchingAction(null);
     }
   };
 
@@ -109,7 +110,7 @@ export function LoginPage({
               <button
                 type="button"
                 onClick={handleGoogleLogin}
-                disabled={loading || switchingRole !== null}
+                disabled={isBusy}
                 className="flex w-full items-center justify-center gap-2.5 rounded-full border border-slate-300 bg-white px-5 py-2.5 text-sm font-semibold text-rewe-midnight shadow-sm transition hover:bg-rewe-surface active:scale-[0.99] disabled:cursor-not-allowed disabled:opacity-50"
               >
                 <svg className="h-4 w-4" viewBox="0 0 24 24" aria-hidden="true">
@@ -156,7 +157,7 @@ export function LoginPage({
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
                   placeholder="youssef.ayad@rewe-group.com"
-                  disabled={loading || switchingRole !== null}
+                  disabled={isBusy}
                   className="w-full rounded-xl border border-slate-300 py-2 pl-10 pr-3 text-sm text-rewe-midnight placeholder:text-slate-400 focus:border-rewe-navy focus:outline-none focus:ring-2 focus:ring-rewe-navy/20 disabled:bg-slate-50"
                 />
               </div>
@@ -174,7 +175,7 @@ export function LoginPage({
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
                   placeholder="••••••••"
-                  disabled={loading || switchingRole !== null}
+                  disabled={isBusy}
                   className="w-full rounded-xl border border-slate-300 py-2 pl-10 pr-3 text-sm text-rewe-midnight placeholder:text-slate-400 focus:border-rewe-navy focus:outline-none focus:ring-2 focus:ring-rewe-navy/20 disabled:bg-slate-50"
                 />
               </div>
@@ -182,7 +183,7 @@ export function LoginPage({
 
             <button
               type="submit"
-              disabled={loading || switchingRole !== null}
+              disabled={isBusy}
               className="flex w-full items-center justify-center gap-2 rounded-full bg-rewe-navy px-5 py-2.5 text-sm font-bold text-white shadow-sm transition hover:bg-rewe-navyLight active:scale-[0.99] disabled:cursor-not-allowed disabled:opacity-50"
             >
               {mode === 'login' ? (
@@ -221,30 +222,45 @@ export function LoginPage({
             </div>
           )}
 
-          {/* One-Click Demo Role Switcher (Admin vs Normal User) */}
+          {/* One-Click Local Preview & Demo Role Switcher (Admin vs Normal User) */}
           {demoSwitchEnabled && (
-            <div className="mt-6 border-t border-slate-200 pt-5">
-              <p className="mb-3 text-center text-[11px] font-bold uppercase tracking-wider text-slate-400">
-                Demo Quick Access (RBAC Preview)
+            <div className="mt-6 space-y-3 border-t border-slate-200 pt-5">
+              <p className="text-center text-[11px] font-bold uppercase tracking-wider text-slate-400">
+                Local Preview &amp; RBAC Quick Access
               </p>
+
+              <button
+                type="button"
+                disabled={isBusy}
+                onClick={() => void handleQuickDemo('admin', 'preview')}
+                className="flex w-full items-center justify-center gap-2 rounded-full bg-rewe-lime px-5 py-2.5 text-sm font-extrabold text-rewe-navy shadow-sm transition hover:bg-rewe-limeHover active:scale-[0.99] disabled:cursor-not-allowed disabled:opacity-60"
+              >
+                <Play className="h-4 w-4 fill-current" />
+                <span>
+                  {switchingAction === 'preview'
+                    ? 'Entering Local Preview…'
+                    : 'Continue in Local Preview Mode'}
+                </span>
+              </button>
+
               <div className="grid gap-2.5 sm:grid-cols-2">
                 <button
                   type="button"
-                  disabled={loading || switchingRole !== null}
-                  onClick={() => void handleQuickDemo('admin')}
+                  disabled={isBusy}
+                  onClick={() => void handleQuickDemo('admin', 'admin')}
                   className="flex items-center justify-center gap-2 rounded-full border border-rewe-navy bg-rewe-navy px-4 py-2 text-xs font-bold text-rewe-lime transition hover:bg-rewe-navyLight disabled:opacity-60"
                 >
                   <UserCog className="h-4 w-4" />
-                  <span>{switchingRole === 'admin' ? 'Entering…' : 'Demo Admin'}</span>
+                  <span>{switchingAction === 'admin' ? 'Entering…' : 'Demo Admin'}</span>
                 </button>
                 <button
                   type="button"
-                  disabled={loading || switchingRole !== null}
-                  onClick={() => void handleQuickDemo('user')}
+                  disabled={isBusy}
+                  onClick={() => void handleQuickDemo('user', 'user')}
                   className="flex items-center justify-center gap-2 rounded-full border border-rewe-iceBorder bg-rewe-ice px-4 py-2 text-xs font-bold text-rewe-navy transition hover:bg-rewe-ice/80 disabled:opacity-60"
                 >
                   <User className="h-4 w-4" />
-                  <span>{switchingRole === 'user' ? 'Entering…' : 'Demo User'}</span>
+                  <span>{switchingAction === 'user' ? 'Entering…' : 'Demo User'}</span>
                 </button>
               </div>
             </div>

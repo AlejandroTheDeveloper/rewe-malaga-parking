@@ -6,6 +6,16 @@ export type ReservationStatus = "confirmed" | "cancelled" | "expired";
 
 export type PresenceState = "Presente" | "Ausente" | "En paso" | "Indefinido";
 
+export interface SlotCountsSummary {
+  total: number;
+  available: {
+    total: number;
+    standard: number;
+    electric: number;
+    disabled: number;
+  };
+}
+
 export interface ParkingStatus {
   totalSlots: number;
   availableSlots: number;
@@ -13,6 +23,7 @@ export interface ParkingStatus {
   reservedSlots: number;
   isFull: boolean;
   lastUpdated: string;
+  slotCounts?: SlotCountsSummary;
 }
 
 export interface ParkingSlot {
@@ -27,6 +38,7 @@ export interface CreateReservationRequest {
   guestName: string;
   guestEmail: string;
   licensePlate?: string;
+  vehicleType?: SlotType;
   startTime: string;
   endTime: string;
   requestedBy?: string;
@@ -38,6 +50,7 @@ export interface Reservation {
   guestName: string;
   guestEmail: string;
   licensePlate?: string;
+  vehicleType?: SlotType;
   slotCode: string;
   startTime: string;
   endTime: string;
@@ -66,6 +79,7 @@ export interface DetailedReservation {
   titular: string;
   guestName: string;
   guestEmail: string;
+  vehicleType?: SlotType;
   slotCode: string;
   plazaAsignada: string;
   startTime: string;
@@ -86,6 +100,7 @@ export interface ParkingStatsResponse {
   reservedSlots: number;
   availableSlots: number;
   isFull: boolean;
+  slotCounts?: SlotCountsSummary;
   totalPasses: number;
   accessesToday: number;
   incidentsToday: number;

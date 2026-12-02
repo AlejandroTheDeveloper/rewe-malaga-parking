@@ -15,6 +15,8 @@ import {
   type ParkingStatsResponse,
   type ParkingStatus,
   type Reservation,
+  type SlotCountsSummary,
+  type SlotType,
 } from "../types.js";
 import { Mutex } from "../utils/mutex.js";
 import { TtlCache } from "../utils/ttlCache.js";
@@ -31,6 +33,54 @@ interface StoredReservationRecord {
   reservation: DetailedReservation;
   idPas?: number;
   idResList?: number[];
+}
+
+function computeSlotCounts(slots: ParkingSlot[]): SlotCountsSummary {
+  const avail = slots.filter((s) => s.status === "available");
+  return {
+    total: slots.length,
+    available: {
+      total: avail.length,
+      standard: avail.filter((s) => s.type === "standard").length,
+      electric: avail.filter((s) => s.type === "electric").length,
+      disabled: avail.filter((s) => s.type === "disabled").length,
+    },
+  };
+}
+
+function selectAvailableSlotByType(
+  slots: ParkingSlot[],
+  input: CreateReservationRequest,
+  siteName: string
+): ParkingSlot {
+  const requestedType: SlotType = input.vehicleType ?? "standard";
+  let candidate = slots.find(
+    (s) => s.status === "available" && s.type === requestedType
+  );
+
+  // Preserve compatibility with synthetic snapshots that omit standard bays altogether
+  if (
+    !candidate &&
+    input.vehicleType === undefined &&
+    !slots.some((s) => s.type === "standard")
+  ) {
+    candidate = slots.find((s) => s.status === "available");
+  }
+
+  if (!candidate) {
+    const typeLabel =
+      requestedType === "electric"
+        ? "electric (EV)"
+        : requestedType === "disabled"
+          ? "accessible (PMR)"
+          : "standard";
+    throw new ApiError(
+      409,
+      "PARKING_FULL",
+      `No available ${typeLabel} parking slots at '${siteName}'`
+    );
+  }
+  return candidate;
 }
 
 export class BrowserParkingProvider implements ParkingReaderProvider {
@@ -112,17 +162,30 @@ export class BrowserParkingProvider implements ParkingReaderProvider {
   ): PortalScrapeResult {
     const activeOverlay = this.getActiveOverlayForSite(site.id);
     if (activeOverlay.length === 0) {
-      return raw;
+      return {
+        ...raw,
+        status: {
+          ...raw.status,
+          slotCounts: computeSlotCounts(raw.slots),
+        },
+      };
     }
 
     const slots = raw.slots.map((s) => ({ ...s }));
     let addedReserved = 0;
 
     for (const overlay of activeOverlay) {
+      const overlayType = overlay.vehicleType ?? "standard";
       const target =
         slots.find(
           (s) => s.code === overlay.slotCode && s.status === "available"
-        ) ?? slots.find((s) => s.status === "available");
+        ) ??
+        slots.find(
+          (s) => s.status === "available" && s.type === overlayType
+        ) ??
+        (!overlay.vehicleType && !slots.some((s) => s.type === "standard")
+          ? slots.find((s) => s.status === "available")
+          : undefined);
       if (target) {
         target.status = "reserved";
         addedReserved++;
@@ -143,6 +206,7 @@ export class BrowserParkingProvider implements ParkingReaderProvider {
         reservedSlots,
         availableSlots,
         isFull: availableSlots === 0,
+        slotCounts: computeSlotCounts(slots),
       },
     };
   }
@@ -355,17 +419,12 @@ export class BrowserParkingProvider implements ParkingReaderProvider {
     site: SiteProfile,
     input: CreateReservationRequest
   ): Promise<Reservation> {
+    const requestedType: SlotType = input.vehicleType ?? "standard";
+
     if (this.shouldUseLocalOverlay()) {
       return this.overlayMutex.runExclusive(async () => {
         const snap = await this.getEffectiveSnapshot(site, true);
-        const freeSlot = snap.slots.find((s) => s.status === "available");
-        if (!freeSlot || snap.status.availableSlots <= 0) {
-          throw new ApiError(
-            409,
-            "PARKING_FULL",
-            `No available parking slots at '${site.name}'`
-          );
-        }
+        const freeSlot = selectAvailableSlotByType(snap.slots, input, site.name);
 
         const id = `REWE-OL-${this.overlaySeq++}`;
         const createdAt = new Date().toISOString();
@@ -379,6 +438,7 @@ export class BrowserParkingProvider implements ParkingReaderProvider {
           titular: input.guestName,
           guestName: input.guestName,
           guestEmail: input.guestEmail,
+          vehicleType: requestedType,
           slotCode: freeSlot.code,
           plazaAsignada: freeSlot.code,
           startTime: input.startTime,
@@ -401,6 +461,7 @@ export class BrowserParkingProvider implements ParkingReaderProvider {
           guestName: input.guestName,
           guestEmail: input.guestEmail,
           ...(input.licensePlate ? { licensePlate: input.licensePlate } : {}),
+          vehicleType: requestedType,
           slotCode: freeSlot.code,
           startTime: input.startTime,
           endTime: input.endTime,
@@ -419,15 +480,12 @@ export class BrowserParkingProvider implements ParkingReaderProvider {
       portalUrl,
       async (page, session) => {
         const fresh = await this.reader.scrapePortal(page, site, session);
-        const freeSlot = fresh.slots.find((s) => s.status === "available");
-
-        if (!freeSlot || fresh.status.availableSlots <= 0) {
+        let freeSlot: ParkingSlot;
+        try {
+          freeSlot = selectAvailableSlotByType(fresh.slots, input, site.name);
+        } catch (err) {
           this.cache.set(site.id, fresh);
-          throw new ApiError(
-            409,
-            "PARKING_FULL",
-            `No available parking slots at '${site.name}'`
-          );
+          throw err;
         }
 
         const created = await this.reader.createReservationViaUi(
@@ -451,6 +509,7 @@ export class BrowserParkingProvider implements ParkingReaderProvider {
           titular: input.guestName,
           guestName: input.guestName,
           guestEmail: input.guestEmail,
+          vehicleType: requestedType,
           slotCode: created.slotCode,
           plazaAsignada: created.slotCode,
           startTime: input.startTime,
@@ -475,6 +534,7 @@ export class BrowserParkingProvider implements ParkingReaderProvider {
           guestName: input.guestName,
           guestEmail: input.guestEmail,
           ...(input.licensePlate ? { licensePlate: input.licensePlate } : {}),
+          vehicleType: requestedType,
           slotCode: created.slotCode,
           startTime: input.startTime,
           endTime: input.endTime,

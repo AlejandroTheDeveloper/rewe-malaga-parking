@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import {
+  Activity,
   Bell,
   CalendarDays,
   IdCard,
@@ -12,13 +13,15 @@ import {
   logoutFirebase,
   subscribeAuthState,
 } from '../auth/firebase';
-import { AlertsTab } from '../components/AlertsTab';
+import { AuditOpsTab } from '../components/AuditOpsTab';
 import { BrandHeader } from '../components/BrandHeader';
 import { EmployeePassesTab } from '../components/EmployeePassesTab';
+import { NotificationsTab } from '../components/NotificationsTab';
+import { OpsCopilotDrawer } from '../components/OpsCopilotDrawer';
 import { OverviewTab } from '../components/OverviewTab';
 import { ReservationsTab } from '../components/ReservationsTab';
-import { UserAvailabilityView } from '../components/UserAvailabilityView';
 import { VisitorLinksTab } from '../components/VisitorLinksTab';
+import { CommuterPage } from './CommuterPage';
 import { LoginPage } from './LoginPage';
 import type {
   AuthUser,
@@ -32,7 +35,7 @@ import type {
   VisitorInvite,
 } from '../types/parking';
 
-type AdminSection = 'overview' | 'links' | 'passes' | 'reservations' | 'alerts';
+type AdminSection = 'overview' | 'links' | 'passes' | 'reservations' | 'alerts' | 'audit';
 
 const NAV_ITEMS: {
   id: AdminSection;
@@ -44,7 +47,8 @@ const NAV_ITEMS: {
   { id: 'links', label: 'Visitor Links', sublabel: 'Send Link', icon: Link2 },
   { id: 'passes', label: 'Employee Passes', sublabel: 'Pases', icon: IdCard },
   { id: 'reservations', label: 'Reservations', sublabel: 'Reservas', icon: CalendarDays },
-  { id: 'alerts', label: 'Alerts & Notifications', sublabel: 'Alerts', icon: Bell },
+  { id: 'alerts', label: 'Notifications Center', sublabel: 'Teams', icon: Bell },
+  { id: 'audit', label: 'Audit & Ops', sublabel: 'Ready', icon: Activity },
 ];
 
 export function AdminPage() {
@@ -52,7 +56,10 @@ export function AdminPage() {
   const [firebaseEnabled, setFirebaseEnabled] = useState(false);
   const [demoSwitchEnabled, setDemoSwitchEnabled] = useState(true);
   const [authUser, setAuthUser] = useState<AuthUser | null>(null);
+  const [adminViewMode, setAdminViewMode] = useState<'admin' | 'user'>('admin');
   const [switchingRole, setSwitchingRole] = useState(false);
+  const [activeSiteId, setActiveSiteId] = useState<string | undefined>(undefined);
+  const [copilotOpen, setCopilotOpen] = useState(false);
 
   const [section, setSection] = useState<AdminSection>('overview');
   const [userSection, setUserSection] = useState<'availability' | 'alerts'>('availability');
@@ -81,7 +88,7 @@ export function AdminPage() {
   }, []);
 
   const loadForRole = useCallback(
-    async (user: AuthUser, resTab: ReservationTab) => {
+    async (user: AuthUser, resTab: ReservationTab, siteId?: string) => {
       setLoadingData(true);
       setBannerError(null);
       try {
@@ -90,18 +97,20 @@ export function AdminPage() {
           setPasses([]);
           setInvites([]);
           setReservations([]);
-          const statusData = await parkingApi.getStatus();
+          const statusData = await parkingApi.getStatus(siteId);
           setStatus(statusData);
+          if (!siteId && statusData.activeSiteId) setActiveSiteId(statusData.activeSiteId);
           return;
         }
 
         const [statusData, passesData, invitesData, reservationsData] = await Promise.all([
-          parkingApi.getStatus(),
-          parkingApi.getPasses(),
+          parkingApi.getStatus(siteId),
+          parkingApi.getPasses('', { site: siteId }),
           parkingApi.getInvites(),
-          parkingApi.getReservations(resTab),
+          parkingApi.getReservations(resTab, '', { site: siteId }),
         ]);
         setStatus(statusData);
+        if (!siteId && statusData.activeSiteId) setActiveSiteId(statusData.activeSiteId);
         setPasses(passesData);
         setInvites(invitesData);
         setReservations(reservationsData);
@@ -174,9 +183,10 @@ export function AdminPage() {
   const handleCredentialLogin = async (email: string, password: string): Promise<AuthUser> => {
     const user = await parkingApi.login(email, password);
     setAuthUser(user);
+    setAdminViewMode('admin');
     setSection('overview');
     setUserSection('availability');
-    await loadForRole(user, reservationTab);
+    await loadForRole(user, reservationTab, activeSiteId);
     return user;
   };
 
@@ -186,15 +196,33 @@ export function AdminPage() {
     try {
       const user = await parkingApi.switchProfile(role);
       setAuthUser(user);
+      setAdminViewMode('admin');
       setSection('overview');
       setUserSection('availability');
-      await loadForRole(user, reservationTab);
+      await loadForRole(user, reservationTab, activeSiteId);
       return user;
     } catch (err) {
       handleApiError(err, 'Failed to switch profile.');
       throw err;
     } finally {
       setSwitchingRole(false);
+    }
+  };
+
+  const handleChangeSite = async (nextSiteId: string) => {
+    setActiveSiteId(nextSiteId);
+    if (authUser) {
+      await loadForRole(authUser, reservationTab, nextSiteId);
+    }
+  };
+
+  const handleSimulateFull = async (simulateFull: boolean) => {
+    setBannerError(null);
+    try {
+      const nextStatus = await parkingApi.updateMockConfig({ simulateFull });
+      setStatus(nextStatus);
+    } catch (err) {
+      handleApiError(err, 'Failed to update capacity simulator.');
     }
   };
 
@@ -220,17 +248,17 @@ export function AdminPage() {
     try {
       if (authUser.role === 'admin') {
         const [nextStatus, passesData, invitesData, reservationsData] = await Promise.all([
-          parkingApi.syncStatus(),
-          parkingApi.getPasses('', { refresh: true }),
+          parkingApi.syncStatus(activeSiteId),
+          parkingApi.getPasses('', { refresh: true, site: activeSiteId }),
           parkingApi.getInvites(),
-          parkingApi.getReservations(reservationTab, '', { refresh: true }),
+          parkingApi.getReservations(reservationTab, '', { refresh: true, site: activeSiteId }),
         ]);
         setStatus(nextStatus);
         setPasses(passesData);
         setInvites(invitesData);
         setReservations(reservationsData);
       } else {
-        const nextStatus = await parkingApi.syncStatus();
+        const nextStatus = await parkingApi.syncStatus(activeSiteId);
         setStatus(nextStatus);
       }
     } catch (err) {
@@ -349,16 +377,23 @@ export function AdminPage() {
     );
   }
 
-  // Normal User View: Parking Availability + Alerts & Notifications only (no admin tabs or PII)
-  if (authUser.role === 'user') {
+  const effectiveView: 'admin' | 'user' =
+    authUser.role === 'admin' ? adminViewMode : 'user';
+
+  // Normal User View (or Admin previewing User View): Commuter Availability + Personal Notifications
+  if (effectiveView === 'user') {
     return (
       <div className="min-h-screen bg-rewe-surface">
         <BrandHeader
           status={status}
           user={authUser}
+          effectiveView={effectiveView}
           demoSwitchEnabled={demoSwitchEnabled}
           syncing={syncing}
           switchingRole={switchingRole}
+          activeSiteId={activeSiteId}
+          onChangeView={setAdminViewMode}
+          onChangeSite={(id) => void handleChangeSite(id)}
           onSync={handleSync}
           onSwitchRole={handleSwitchProfile}
           onLogout={handleLogout}
@@ -382,7 +417,7 @@ export function AdminPage() {
               }`}
             >
               <LayoutDashboard className={`h-4 w-4 ${userSection === 'availability' ? 'text-rewe-lime' : ''}`} />
-              Parking Availability
+              Commuter Availability
             </button>
             <button
               type="button"
@@ -396,7 +431,7 @@ export function AdminPage() {
               }`}
             >
               <Bell className={`h-4 w-4 ${userSection === 'alerts' ? 'text-rewe-lime' : ''}`} />
-              Alerts &amp; Notifications
+              Notifications &amp; Alerts
             </button>
           </div>
 
@@ -407,13 +442,18 @@ export function AdminPage() {
           )}
 
           {userSection === 'alerts' ? (
-            <AlertsTab />
+            <NotificationsTab />
           ) : loadingData && !status ? (
             <div className="rounded-2xl border border-slate-200 bg-white p-12 text-center text-sm text-slate-500 shadow-sm">
               Loading parking availability…
             </div>
           ) : (
-            <UserAvailabilityView status={status} syncing={syncing} onSync={handleSync} />
+            <CommuterPage
+              status={status}
+              syncing={syncing}
+              onSync={handleSync}
+              onOpenAlerts={() => setUserSection('alerts')}
+            />
           )}
         </main>
       </div>
@@ -426,9 +466,14 @@ export function AdminPage() {
       <BrandHeader
         status={status}
         user={authUser}
+        effectiveView={effectiveView}
         demoSwitchEnabled={demoSwitchEnabled}
         syncing={syncing}
         switchingRole={switchingRole}
+        activeSiteId={activeSiteId}
+        onChangeView={setAdminViewMode}
+        onChangeSite={(id) => void handleChangeSite(id)}
+        onOpenCopilot={() => setCopilotOpen(true)}
         onSync={handleSync}
         onSwitchRole={handleSwitchProfile}
         onLogout={handleLogout}
@@ -497,6 +542,8 @@ export function AdminPage() {
                   busyPassId={busyPassId}
                   onTogglePassPresence={handleTogglePassPresence}
                   onUpdateTotalSpots={handleUpdateTotalSpots}
+                  onSimulateFull={handleSimulateFull}
+                  onStatusUpdated={setStatus}
                   onQuickSendLink={() => setSection('links')}
                 />
               )}
@@ -532,11 +579,23 @@ export function AdminPage() {
                 />
               )}
 
-              {section === 'alerts' && <AlertsTab />}
+              {section === 'alerts' && <NotificationsTab />}
+
+              {section === 'audit' && <AuditOpsTab />}
             </>
           )}
         </main>
       </div>
+
+      <OpsCopilotDrawer
+        open={copilotOpen}
+        onClose={() => setCopilotOpen(false)}
+        onDataChanged={() => {
+          if (authUser) {
+            void loadForRole(authUser, reservationTab, activeSiteId);
+          }
+        }}
+      />
     </div>
   );
 }

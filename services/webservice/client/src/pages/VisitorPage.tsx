@@ -1,20 +1,135 @@
-import { useEffect, useState, type FormEvent } from 'react';
+import { useCallback, useEffect, useState, type FormEvent } from 'react';
 import { useParams } from 'react-router-dom';
 import {
+  Accessibility,
   AlertCircle,
   CalendarRange,
   Car,
   CheckCircle2,
   MapPin,
   Plus,
+  RefreshCw,
   ShieldCheck,
+  Train,
   Trash2,
   UserCheck,
+  Zap,
 } from 'lucide-react';
-import { parkingApi } from '../api/client';
+import { ApiError, parkingApi } from '../api/client';
 import { ReweDigitalLogo } from '../components/ReweDigitalLogo';
 import type { PublicInviteLookup, Reservation, VisitorInvite } from '../types/parking';
 import { formatDateTime, formatShortDate, normalizePlate } from '../utils/format';
+
+type VehicleType = 'standard' | 'ev' | 'pmr';
+
+type ConflictCode =
+  | 'PARKING_FULL'
+  | 'RESERVATION_OVERLAP'
+  | 'SLOT_TYPE_UNAVAILABLE'
+  | 'CONFLICT';
+
+interface ConflictState {
+  code: ConflictCode;
+  title: string;
+  reason: string;
+  alternativeAction: string;
+}
+
+const VEHICLE_TYPE_OPTIONS: {
+  id: VehicleType;
+  label: string;
+  hint: string;
+  icon: typeof Car;
+}[] = [
+  { id: 'standard', label: 'Standard', hint: 'Regular bay', icon: Car },
+  { id: 'ev', label: 'Electric (EV)', hint: '4h charging bay', icon: Zap },
+  { id: 'pmr', label: 'Accessible (PMR)', hint: 'Mobility bay', icon: Accessibility },
+];
+
+function formatVehicleTypeBadge(raw?: string): {
+  label: string;
+  className: string;
+  icon: typeof Car;
+} | null {
+  switch (raw) {
+    case 'ev':
+    case 'electric':
+      return {
+        label: 'Electric (EV)',
+        className: 'border-emerald-200 bg-emerald-50 text-emerald-800',
+        icon: Zap,
+      };
+    case 'pmr':
+    case 'disabled':
+      return {
+        label: 'Accessible (PMR)',
+        className: 'border-sky-200 bg-sky-50 text-sky-800',
+        icon: Accessibility,
+      };
+    case 'standard':
+      return {
+        label: 'Standard',
+        className: 'border-slate-200 bg-slate-100 text-slate-700',
+        icon: Car,
+      };
+    default:
+      return null;
+  }
+}
+
+function parseConflictError(err: unknown, hostName?: string): ConflictState | null {
+  if (!(err instanceof ApiError)) return null;
+
+  const detailsObj =
+    err.payload?.details && typeof err.payload.details === 'object'
+      ? (err.payload.details as Record<string, unknown>)
+      : undefined;
+  const rawCode =
+    (typeof err.payload?.code === 'string' && err.payload.code) ||
+    (typeof detailsObj?.code === 'string' && detailsObj.code) ||
+    undefined;
+
+  const isConflict =
+    err.status === 409 ||
+    rawCode === 'PARKING_FULL' ||
+    rawCode === 'RESERVATION_OVERLAP' ||
+    rawCode === 'SLOT_TYPE_UNAVAILABLE';
+
+  if (!isConflict) return null;
+
+  const host = hostName || 'your REWE host';
+
+  if (rawCode === 'RESERVATION_OVERLAP') {
+    return {
+      code: 'RESERVATION_OVERLAP',
+      title: 'Parking Full — Reservation Overlap',
+      reason:
+        err.message ||
+        'This vehicle license plate or visit window overlaps an existing parking reservation.',
+      alternativeAction: `Please verify your license plate or contact ${host} for alternative parking or reception validation. Public transit: Málaga TechPark Metro / EMT Bus Line 25.`,
+    };
+  }
+
+  if (rawCode === 'SLOT_TYPE_UNAVAILABLE') {
+    return {
+      code: 'SLOT_TYPE_UNAVAILABLE',
+      title: 'Parking Full — Bay Type Unavailable',
+      reason:
+        err.message ||
+        'No parking bays of your selected vehicle type are currently available for this window.',
+      alternativeAction: `Check availability again, switch to a Standard bay if suitable, or contact ${host} for visitor reception guidance.`,
+    };
+  }
+
+  return {
+    code: rawCode === 'PARKING_FULL' ? 'PARKING_FULL' : 'CONFLICT',
+    title: 'Parking Full — No Spots Available',
+    reason:
+      err.message ||
+      'All REWE spaces at Málaga TechPark PTA are currently occupied or reserved for this window.',
+    alternativeAction: `Contact ${host} for visitor reception arrangements, or travel via Málaga TechPark Metro / EMT Bus Line 25.`,
+  };
+}
 
 interface ConfirmationPassProps {
   invite?: VisitorInvite;
@@ -26,6 +141,10 @@ function ConfirmationPass({ invite, reservation, alreadyRedeemed }: Confirmation
   const localizador = reservation?.localizador || invite?.localizador || 'CONFIRMED';
   const plaza = reservation?.plazaAsignada || 'REWE Visitor Zone';
   const plates = reservation?.matriculas ?? [];
+  const assignedVehicleType =
+    (reservation as (Reservation & { vehicleType?: string }) | undefined)?.vehicleType ||
+    (invite as (VisitorInvite & { vehicleType?: string }) | undefined)?.vehicleType;
+  const vehicleBadge = formatVehicleTypeBadge(assignedVehicleType);
   const startLabel = reservation
     ? formatDateTime(reservation.fechaInicio)
     : invite
@@ -100,14 +219,42 @@ function ConfirmationPass({ invite, reservation, alreadyRedeemed }: Confirmation
           </div>
 
           {plates.length > 0 && (
-            <div>
-              <span className="text-xs font-medium text-slate-500">Registered License Plate(s)</span>
-              <div className="mt-1.5 flex flex-wrap gap-2">
-                {plates.map((plate) => (
-                  <span key={plate} className="plate-chip px-3 py-1 text-sm">
-                    {plate}
+            <div className="flex flex-wrap items-end justify-between gap-3">
+              <div>
+                <span className="text-xs font-medium text-slate-500">Registered License Plate(s)</span>
+                <div className="mt-1.5 flex flex-wrap gap-2">
+                  {plates.map((plate) => (
+                    <span key={plate} className="plate-chip px-3 py-1 text-sm">
+                      {plate}
+                    </span>
+                  ))}
+                </div>
+              </div>
+
+              {vehicleBadge && (
+                <div className="text-right">
+                  <span className="block text-xs font-medium text-slate-500">Assigned Bay Type</span>
+                  <span
+                    className={`mt-1.5 inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-semibold ${vehicleBadge.className}`}
+                  >
+                    <vehicleBadge.icon className="h-3.5 w-3.5" />
+                    {vehicleBadge.label}
                   </span>
-                ))}
+                </div>
+              )}
+            </div>
+          )}
+
+          {plates.length === 0 && vehicleBadge && (
+            <div>
+              <span className="text-xs font-medium text-slate-500">Assigned Bay Type</span>
+              <div className="mt-1.5">
+                <span
+                  className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-semibold ${vehicleBadge.className}`}
+                >
+                  <vehicleBadge.icon className="h-3.5 w-3.5" />
+                  {vehicleBadge.label}
+                </span>
               </div>
             </div>
           )}
@@ -143,41 +290,51 @@ export function VisitorPage() {
 
   const [visitorName, setVisitorName] = useState('');
   const [plates, setPlates] = useState<string[]>(['']);
+  const [vehicleType, setVehicleType] = useState<VehicleType>('standard');
   const [email, setEmail] = useState('');
   const [company, setCompany] = useState('');
   const [submitting, setSubmitting] = useState(false);
+  const [rechecking, setRechecking] = useState(false);
   const [submitError, setSubmitError] = useState<string | null>(null);
+  const [conflictState, setConflictState] = useState<ConflictState | null>(null);
   const [confirmed, setConfirmed] = useState<{
     reservation: Reservation;
     invite: VisitorInvite;
   } | null>(null);
 
-  useEffect(() => {
-    let active = true;
-    const fetchInvite = async () => {
-      setLoading(true);
+  const loadInvite = useCallback(
+    async (isRecheck = false) => {
+      if (isRecheck) {
+        setRechecking(true);
+      } else {
+        setLoading(true);
+      }
       setLoadError(null);
       try {
         const data = await parkingApi.getPublicInvite(token);
-        if (!active) return;
         setLookup(data);
         if (data.invite?.visitorName) {
-          setVisitorName(data.invite.visitorName);
+          setVisitorName((prev) => prev || data.invite?.visitorName || '');
+        }
+        if (isRecheck) {
+          setConflictState(null);
+          setSubmitError(null);
         }
       } catch (err) {
-        if (!active) return;
         setLoadError(
           err instanceof Error ? err.message : 'Unable to verify this parking invitation.'
         );
       } finally {
-        if (active) setLoading(false);
+        setLoading(false);
+        setRechecking(false);
       }
-    };
-    void fetchInvite();
-    return () => {
-      active = false;
-    };
-  }, [token]);
+    },
+    [token]
+  );
+
+  useEffect(() => {
+    void loadInvite(false);
+  }, [loadInvite]);
 
   const handlePlateChange = (index: number, value: string) => {
     const clean = normalizePlate(value);
@@ -199,6 +356,7 @@ export function VisitorPage() {
   const handleSubmit = async (e: FormEvent) => {
     e.preventDefault();
     setSubmitError(null);
+    setConflictState(null);
     const cleanedPlates = plates.map((p) => normalizePlate(p)).filter(Boolean);
     if (!visitorName.trim()) {
       setSubmitError('Please enter your full name.');
@@ -211,17 +369,24 @@ export function VisitorPage() {
 
     setSubmitting(true);
     try {
-      const result = await parkingApi.redeemPublicInvite(token, {
+      const payload = {
         visitorName: visitorName.trim(),
         matriculas: cleanedPlates,
         email: email.trim() || undefined,
         company: company.trim() || undefined,
-      });
+        vehicleType,
+      } as any;
+      const result = await parkingApi.redeemPublicInvite(token, payload);
       setConfirmed(result);
     } catch (err) {
-      setSubmitError(
-        err instanceof Error ? err.message : 'Unable to complete parking reservation.'
-      );
+      const parsedConflict = parseConflictError(err, lookup?.invite?.hostName);
+      if (parsedConflict) {
+        setConflictState(parsedConflict);
+      } else {
+        setSubmitError(
+          err instanceof Error ? err.message : 'Unable to complete parking reservation.'
+        );
+      }
     } finally {
       setSubmitting(false);
     }
@@ -352,24 +517,83 @@ export function VisitorPage() {
               )}
             </div>
 
-            {/* Full Lot Notice or Registration Form */}
+            {/* Full Lot Notice, 409 Conflict Banner, or Registration Form */}
             {isFull ? (
-              <div className="p-6 text-center">
-                <AlertCircle className="mx-auto h-10 w-10 text-rose-600" />
-                <h3 className="mt-3 text-base font-bold text-rewe-midnight">
-                  No Parking Spots Available
-                </h3>
-                <p className="mt-1 text-sm text-slate-600">
-                  All {availability?.totalSpots} REWE spaces at Málaga TechPark PTA are currently
-                  occupied or reserved for this window.
-                </p>
-                <p className="mt-3 text-xs text-slate-500">
-                  Please contact <span className="font-semibold">{invite?.hostName}</span> for
-                  alternative visitor parking arrangements.
-                </p>
+              <div className="space-y-4 p-6 text-center">
+                <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-rose-100 text-rose-600">
+                  <AlertCircle className="h-6 w-6" />
+                </div>
+                <div>
+                  <h3 className="text-base font-bold text-rewe-midnight">
+                    Parking Full — No Spots Available
+                  </h3>
+                  <p className="mt-1 text-sm text-slate-600">
+                    All {availability?.totalSpots} REWE spaces at Málaga TechPark PTA are currently
+                    occupied or reserved for this window.
+                  </p>
+                </div>
+                <div className="rounded-xl border border-rewe-iceBorder bg-rewe-ice/50 p-3.5 text-left text-xs text-rewe-midnight">
+                  <div className="flex items-center gap-1.5 font-semibold text-rewe-navy">
+                    <Train className="h-4 w-4 shrink-0" />
+                    Alternative Options
+                  </div>
+                  <p className="mt-1 text-slate-700">
+                    Please contact <span className="font-semibold">{invite?.hostName}</span> for
+                    visitor parking validation, or arrive via Málaga TechPark Metro / EMT Bus Line 25.
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  disabled={rechecking}
+                  onClick={() => void loadInvite(true)}
+                  className="inline-flex items-center justify-center gap-2 rounded-full border border-slate-300 bg-white px-5 py-2.5 text-xs font-bold text-rewe-navy shadow-sm transition hover:bg-rewe-ice/60 disabled:opacity-60"
+                >
+                  <RefreshCw className={`h-3.5 w-3.5 ${rechecking ? 'animate-spin' : ''}`} />
+                  {rechecking ? 'Checking Availability…' : 'Check Availability Again'}
+                </button>
               </div>
             ) : (
               <form onSubmit={handleSubmit} className="space-y-4 p-5">
+                {conflictState && (
+                  <div
+                    role="alert"
+                    className="space-y-3 rounded-2xl border border-rose-300 bg-rose-50 p-4 text-left"
+                  >
+                    <div className="flex items-start gap-2.5">
+                      <AlertCircle className="mt-0.5 h-5 w-5 shrink-0 text-rose-600" />
+                      <div className="min-w-0 flex-1">
+                        <div className="flex flex-wrap items-center justify-between gap-2">
+                          <h3 className="text-sm font-bold text-rose-950">{conflictState.title}</h3>
+                          <span className="rounded-full bg-rose-200/80 px-2 py-0.5 font-mono text-[10px] font-bold text-rose-900">
+                            {conflictState.code}
+                          </span>
+                        </div>
+                        <p className="mt-1 text-xs text-rose-800">{conflictState.reason}</p>
+                      </div>
+                    </div>
+
+                    <div className="rounded-xl border border-rose-200 bg-white/90 px-3 py-2.5 text-xs text-slate-700">
+                      <div className="flex items-center gap-1.5 font-semibold text-rewe-navy">
+                        <Train className="h-3.5 w-3.5 shrink-0" />
+                        Recommended Next Step
+                      </div>
+                      <p className="mt-1">{conflictState.alternativeAction}</p>
+                    </div>
+
+                    <div className="flex justify-end">
+                      <button
+                        type="button"
+                        disabled={rechecking}
+                        onClick={() => void loadInvite(true)}
+                        className="inline-flex items-center gap-1.5 rounded-full bg-rewe-navy px-4 py-2 text-xs font-bold text-rewe-lime shadow-sm transition hover:bg-rewe-navyLight disabled:opacity-60"
+                      >
+                        <RefreshCw className={`h-3.5 w-3.5 ${rechecking ? 'animate-spin' : ''}`} />
+                        {rechecking ? 'Checking Availability…' : 'Check Availability Again'}
+                      </button>
+                    </div>
+                  </div>
+                )}
+
                 <div>
                   <label
                     htmlFor="visitor-name"
@@ -386,6 +610,50 @@ export function VisitorPage() {
                     placeholder="e.g. Laura Martínez"
                     className="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm text-rewe-midnight focus:border-rewe-navy focus:outline-none focus:ring-2 focus:ring-rewe-navy/20"
                   />
+                </div>
+
+                <div className="space-y-2">
+                  <span className="block text-xs font-semibold text-slate-700">
+                    Vehicle Type
+                  </span>
+                  <div className="grid grid-cols-3 gap-2">
+                    {VEHICLE_TYPE_OPTIONS.map((option) => {
+                      const active = vehicleType === option.id;
+                      const Icon = option.icon;
+                      return (
+                        <button
+                          key={option.id}
+                          type="button"
+                          onClick={() => setVehicleType(option.id)}
+                          aria-pressed={active}
+                          className={`flex flex-col items-center rounded-xl border px-2.5 py-2.5 text-center transition ${
+                            active
+                              ? 'border-rewe-navy bg-rewe-navy text-white shadow-sm'
+                              : 'border-slate-200 bg-rewe-surface text-rewe-midnight hover:border-rewe-navy/40 hover:bg-rewe-ice/50'
+                          }`}
+                        >
+                          <Icon
+                            className={`h-4 w-4 ${active ? 'text-rewe-lime' : 'text-rewe-navy'}`}
+                          />
+                          <span className="mt-1 text-xs font-bold leading-tight">
+                            {option.label}
+                          </span>
+                          <span
+                            className={`mt-0.5 text-[10px] ${
+                              active ? 'text-rewe-ice' : 'text-slate-500'
+                            }`}
+                          >
+                            {option.hint}
+                          </span>
+                        </button>
+                      );
+                    })}
+                  </div>
+                  {vehicleType === 'ev' && (
+                    <p className="text-[11px] font-medium text-emerald-700">
+                      EV bays (PTA-01 / PTA-02) follow a 4-hour charging turnaround policy.
+                    </p>
+                  )}
                 </div>
 
                 <div className="space-y-2">

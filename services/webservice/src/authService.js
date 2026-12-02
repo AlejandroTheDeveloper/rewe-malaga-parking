@@ -149,11 +149,8 @@ class AuthService {
 
   resolveRoleForEmail(email) {
     const normalized = String(email || '').trim().toLowerCase();
-    // In production or whenever ADMIN_EMAILS is configured, enforce strict allowlist
-    if (this.hasExplicitAdminAllowlist || process.env.NODE_ENV === 'production') {
-      return this.adminEmails.has(normalized) ? 'admin' : 'user';
-    }
-    return 'admin';
+    // Always fail closed to 'user' unless explicitly present in the admin allowlist
+    return normalized && this.adminEmails.has(normalized) ? 'admin' : 'user';
   }
 
   async resolveUserFromRequest(req) {

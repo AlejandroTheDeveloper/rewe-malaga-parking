@@ -12,6 +12,7 @@ import {
   type CreateReservationRequest,
   type ReservationTabFilter,
   type SlotStatus,
+  type SlotType,
 } from "./types.js";
 
 const VALID_SLOT_STATUSES = new Set<SlotStatus>([
@@ -19,6 +20,12 @@ const VALID_SLOT_STATUSES = new Set<SlotStatus>([
   "occupied",
   "reserved",
   "maintenance",
+]);
+
+const VALID_VEHICLE_TYPES = new Set<SlotType>([
+  "standard",
+  "electric",
+  "disabled",
 ]);
 
 const VALID_RESERVATION_TABS = new Set<ReservationTabFilter>([
@@ -82,6 +89,20 @@ function validateCreateReservation(body: unknown): CreateReservationRequest {
     typeof b.licensePlate === "string" && b.licensePlate.trim()
       ? b.licensePlate.trim().toUpperCase()
       : undefined;
+  let vehicleType: SlotType | undefined;
+  if (b.vehicleType !== undefined && b.vehicleType !== null && b.vehicleType !== "") {
+    if (
+      typeof b.vehicleType !== "string" ||
+      !VALID_VEHICLE_TYPES.has(b.vehicleType.trim().toLowerCase() as SlotType)
+    ) {
+      throw new ApiError(
+        400,
+        "INVALID_VEHICLE_TYPE",
+        `Invalid vehicleType '${String(b.vehicleType)}'. Expected one of: standard, electric, disabled`
+      );
+    }
+    vehicleType = b.vehicleType.trim().toLowerCase() as SlotType;
+  }
   const requestedBy =
     typeof b.requestedBy === "string" && b.requestedBy.trim()
       ? b.requestedBy.trim()
@@ -93,6 +114,7 @@ function validateCreateReservation(body: unknown): CreateReservationRequest {
     guestName,
     guestEmail,
     ...(licensePlate ? { licensePlate } : {}),
+    ...(vehicleType ? { vehicleType } : {}),
     startTime,
     endTime,
     ...(requestedBy ? { requestedBy } : {}),

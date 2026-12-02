@@ -1,5 +1,28 @@
-export type PortalMode = 'mock' | 'reader' | 'live';
+export type PortalMode = 'mock' | 'reader' | 'live' | 'simulator';
 export type UserRole = 'admin' | 'user';
+export type VehicleType = 'standard' | 'electric' | 'disabled' | 'ev' | 'pmr';
+
+export interface SiteSummary {
+  id: string;
+  name: string;
+  location?: string;
+  tenant?: string;
+  totalSlots?: number;
+}
+
+export interface SlotCountsSummary {
+  total: number;
+  available: {
+    total: number;
+    standard: number;
+    electric: number;
+    disabled: number;
+  };
+  evAvailable?: number;
+  evTotal?: number;
+  disabledAvailable?: number;
+  disabledTotal?: number;
+}
 
 export interface AuthUser {
   id: string;
@@ -24,12 +47,21 @@ export interface ParkingStatus {
   isFull?: boolean;
   lastSyncedAt: string;
   mode: PortalMode;
+  extractionMethod?: string;
   portalAccount?: string | null;
   tenant: string;
+  activeSiteId?: string;
+  siteName?: string;
+  sites?: SiteSummary[];
   totalPasses?: number;
   accessesToday?: number;
   incidentsToday?: number;
   allowLiveWrites?: boolean;
+  evAvailable?: number;
+  evTotal?: number;
+  disabledAvailable?: number;
+  disabledTotal?: number;
+  slotCounts?: SlotCountsSummary;
 }
 
 export interface NotificationConfig {
@@ -92,6 +124,7 @@ export interface Reservation {
   fechaInicio: string;
   fechaFin: string;
   plazaAsignada: string;
+  vehicleType?: VehicleType;
   matriculas: string[];
   fechaUso: string | null;
   observaciones?: string;
@@ -137,6 +170,7 @@ export interface CreateReservationInput {
   matriculas: string[];
   observaciones?: string;
   plazaAsignada?: string;
+  vehicleType?: VehicleType;
 }
 
 export interface CreateInviteInput {
@@ -152,4 +186,5 @@ export interface RedeemInviteInput {
   matriculas: string[];
   email?: string;
   company?: string;
+  vehicleType?: VehicleType;
 }

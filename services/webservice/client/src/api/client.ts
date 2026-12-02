@@ -64,15 +64,17 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
 }
 
 export const parkingApi = {
-  getStatus(): Promise<ParkingStatus> {
-    return request<ParkingStatus>('/api/status');
+  getStatus(site?: string): Promise<ParkingStatus> {
+    const qs = site ? `?site=${encodeURIComponent(site)}` : '';
+    return request<ParkingStatus>(`/api/status${qs}`);
   },
 
-  syncStatus(): Promise<ParkingStatus> {
-    return request<ParkingStatus>('/api/status/sync', { method: 'POST' });
+  syncStatus(site?: string): Promise<ParkingStatus> {
+    const qs = site ? `?site=${encodeURIComponent(site)}` : '';
+    return request<ParkingStatus>(`/api/status/sync${qs}`, { method: 'POST' });
   },
 
-  async updateMockConfig(input: { totalSpots?: number }): Promise<ParkingStatus> {
+  async updateMockConfig(input: { totalSpots?: number; simulateFull?: boolean }): Promise<ParkingStatus> {
     const res = await request<ParkingStatus | { status: ParkingStatus }>('/api/mock/config', {
       method: 'PATCH',
       body: JSON.stringify(input),
@@ -83,10 +85,11 @@ export const parkingApi = {
     return res as ParkingStatus;
   },
 
-  async getPasses(q = '', options?: { refresh?: boolean }): Promise<EmployeePass[]> {
+  async getPasses(q = '', options?: { refresh?: boolean; site?: string }): Promise<EmployeePass[]> {
     const params = new URLSearchParams();
     if (q.trim()) params.set('q', q.trim());
     if (options?.refresh) params.set('refresh', 'true');
+    if (options?.site) params.set('site', options.site);
     const qs = params.toString();
     const res = await request<{ passes: EmployeePass[] }>(`/api/passes${qs ? `?${qs}` : ''}`);
     return res.passes;
@@ -102,12 +105,13 @@ export const parkingApi = {
   async getReservations(
     tab: ReservationTab = 'today',
     q = '',
-    options?: { refresh?: boolean }
+    options?: { refresh?: boolean; site?: string }
   ): Promise<Reservation[]> {
     const params = new URLSearchParams();
     params.set('tab', tab);
     if (q.trim()) params.set('q', q.trim());
     if (options?.refresh) params.set('refresh', 'true');
+    if (options?.site) params.set('site', options.site);
     const res = await request<{ reservations: Reservation[] }>(
       `/api/reservations?${params.toString()}`
     );

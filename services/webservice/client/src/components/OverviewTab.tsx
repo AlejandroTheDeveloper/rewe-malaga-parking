@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import {
+  Accessibility,
   AlertTriangle,
   CalendarCheck,
   Car,
@@ -10,9 +11,11 @@ import {
   Send,
   SlidersHorizontal,
   Users,
+  Zap,
 } from 'lucide-react';
 import type { EmployeePass, ParkingStatus } from '../types/parking';
 import { formatDateTime } from '../utils/format';
+import { ReclaimShieldCard } from './ReclaimShieldCard';
 
 interface OverviewTabProps {
   status: ParkingStatus | null;
@@ -20,6 +23,8 @@ interface OverviewTabProps {
   busyPassId: string | null;
   onTogglePassPresence: (passId: string) => Promise<void>;
   onUpdateTotalSpots: (totalSpots: number) => Promise<void>;
+  onSimulateFull?: (simulateFull: boolean) => Promise<void>;
+  onStatusUpdated?: (status: ParkingStatus) => void;
   onQuickSendLink: () => void;
 }
 
@@ -29,6 +34,8 @@ export function OverviewTab({
   busyPassId,
   onTogglePassPresence,
   onUpdateTotalSpots,
+  onSimulateFull,
+  onStatusUpdated,
   onQuickSendLink,
 }: OverviewTabProps) {
   const [simulatorOpen, setSimulatorOpen] = useState(false);
@@ -113,6 +120,18 @@ export function OverviewTab({
               {reservedForVisitorsToday} active visitor{' '}
               {reservedForVisitorsToday === 1 ? 'reservation' : 'reservations'} today.
             </p>
+            <div className="flex flex-wrap items-center gap-2 pt-1 text-xs">
+              <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-400/30 bg-emerald-500/15 px-3 py-1 font-semibold text-emerald-200">
+                <Zap className="h-3.5 w-3.5" />
+                EV Bays (PTA-01/02): {status?.evAvailable ?? status?.slotCounts?.evAvailable ?? 2}/
+                {status?.evTotal ?? status?.slotCounts?.evTotal ?? 2} free
+              </span>
+              <span className="inline-flex items-center gap-1.5 rounded-full border border-sky-400/30 bg-sky-500/15 px-3 py-1 font-semibold text-sky-200">
+                <Accessibility className="h-3.5 w-3.5" />
+                Accessible PMR (PTA-03): {status?.disabledAvailable ?? status?.slotCounts?.disabledAvailable ?? 1}/
+                {status?.disabledTotal ?? status?.slotCounts?.disabledTotal ?? 1} free
+              </span>
+            </div>
           </div>
 
           <div className="flex shrink-0 flex-wrap items-center gap-3">
@@ -223,6 +242,9 @@ export function OverviewTab({
           </p>
         </div>
       </section>
+
+      {/* Equinsa 120m No-Show Expiry Shield (Consent-Driven Capacity Reclamation) */}
+      <ReclaimShieldCard onStatusUpdated={onStatusUpdated} />
 
       {/* Currently Parked Employees */}
       <section className="rounded-2xl border border-slate-200 bg-white shadow-sm">
@@ -344,9 +366,9 @@ export function OverviewTab({
                   >
                     {savingSpots ? 'Saving…' : 'Apply'}
                   </button>
-                  <div className="flex items-center gap-1.5">
+                  <div className="flex flex-wrap items-center gap-1.5">
                     <span className="text-xs text-slate-400">Presets:</span>
-                    {[2, 5, 10, 20].map((preset) => (
+                    {[5, 10, 20, 23].map((preset) => (
                       <button
                         key={preset}
                         type="button"
@@ -361,6 +383,40 @@ export function OverviewTab({
                         {preset} spots
                       </button>
                     ))}
+                    {onSimulateFull && (
+                      <>
+                        <button
+                          type="button"
+                          disabled={savingSpots}
+                          onClick={async () => {
+                            setSavingSpots(true);
+                            try {
+                              await onSimulateFull(true);
+                            } finally {
+                              setSavingSpots(false);
+                            }
+                          }}
+                          className="rounded-full border border-rose-300 bg-rose-50 px-3 py-1 text-xs font-bold text-rose-700 transition hover:bg-rose-100 disabled:opacity-50"
+                        >
+                          Simulate Lot Full (0 Free)
+                        </button>
+                        <button
+                          type="button"
+                          disabled={savingSpots}
+                          onClick={async () => {
+                            setSavingSpots(true);
+                            try {
+                              await onSimulateFull(false);
+                            } finally {
+                              setSavingSpots(false);
+                            }
+                          }}
+                          className="rounded-full border border-emerald-300 bg-emerald-50 px-3 py-1 text-xs font-bold text-emerald-700 transition hover:bg-emerald-100 disabled:opacity-50"
+                        >
+                          Restore Live Capacity
+                        </button>
+                      </>
+                    )}
                   </div>
                 </div>
               </div>

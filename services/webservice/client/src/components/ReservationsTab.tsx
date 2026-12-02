@@ -1,5 +1,5 @@
 import { useMemo, useState, type FormEvent } from 'react';
-import { Lock, Plus, RefreshCw, Search, Trash2, X, Zap } from 'lucide-react';
+import { Accessibility, Lock, Plus, RefreshCw, Search, Trash2, X, Zap } from 'lucide-react';
 import type {
   CreateReservationInput,
   PortalMode,
@@ -25,12 +25,37 @@ interface ReservationsTabProps {
   onCancelReservation: (id: string) => Promise<void>;
 }
 
+type VehicleTypeOption = 'standard' | 'electric' | 'disabled';
+
 const RESERVATION_TABS: { id: ReservationTab; label: string }[] = [
   { id: 'today', label: 'PARA HOY' },
   { id: 'upcoming', label: 'PRÓXIMAS' },
   { id: 'expired', label: 'CADUCADAS' },
   { id: 'all', label: '(TODAS)' },
 ];
+
+function detectReservationSlotBadge(res: Reservation): 'electric' | 'disabled' | null {
+  const spot = (res.plazaAsignada || '').trim().toUpperCase();
+  const obs = (res.observaciones || '').toLowerCase();
+  const explicitType = (res as Reservation & { vehicleType?: string }).vehicleType;
+
+  if (
+    explicitType === 'electric' ||
+    spot === 'PTA-01' ||
+    spot === 'PTA-02' ||
+    /\b(ev|electric|eléctric)\b/.test(obs)
+  ) {
+    return 'electric';
+  }
+  if (
+    explicitType === 'disabled' ||
+    spot === 'PTA-03' ||
+    /\b(pmr|accessible|disabled|movilidad)\b/.test(obs)
+  ) {
+    return 'disabled';
+  }
+  return null;
+}
 
 export function ReservationsTab({
   reservations,
@@ -50,6 +75,7 @@ export function ReservationsTab({
 
   // Add Reservation Modal State
   const [titular, setTitular] = useState('');
+  const [vehicleType, setVehicleType] = useState<VehicleTypeOption>('standard');
   const [fechaInicio, setFechaInicio] = useState(getDefaultStartDateTimeLocal());
   const [fechaFin, setFechaFin] = useState(getDefaultEndDateTimeLocal());
   const [plate1, setPlate1] = useState('');
@@ -74,6 +100,7 @@ export function ReservationsTab({
 
   const openModal = () => {
     setTitular('');
+    setVehicleType('standard');
     setFechaInicio(getDefaultStartDateTimeLocal());
     setFechaFin(getDefaultEndDateTimeLocal());
     setPlate1('');
@@ -111,7 +138,8 @@ export function ReservationsTab({
         matriculas: plates,
         plazaAsignada: plazaAsignada.trim() || undefined,
         observaciones: observaciones.trim() || undefined,
-      });
+        vehicleType,
+      } as any);
       setModalOpen(false);
     } catch (err) {
       setFormError(err instanceof Error ? err.message : 'Unable to create reservation.');
@@ -274,9 +302,23 @@ export function ReservationsTab({
                       <div className="text-slate-500">End: {formatDateTime(res.fechaFin)}</div>
                     </td>
                     <td className="whitespace-nowrap px-6 py-3.5">
-                      <span className="rounded-md bg-rewe-ice px-2.5 py-1 font-mono text-xs font-bold text-rewe-navy">
-                        {res.plazaAsignada || 'Auto'}
-                      </span>
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        <span className="rounded-md bg-rewe-ice px-2.5 py-1 font-mono text-xs font-bold text-rewe-navy">
+                          {res.plazaAsignada || 'Auto'}
+                        </span>
+                        {detectReservationSlotBadge(res) === 'electric' && (
+                          <span className="inline-flex items-center gap-1 rounded-full border border-emerald-200 bg-emerald-50 px-2 py-0.5 text-[10px] font-bold text-emerald-700">
+                            <Zap className="h-3 w-3" />
+                            EV
+                          </span>
+                        )}
+                        {detectReservationSlotBadge(res) === 'disabled' && (
+                          <span className="inline-flex items-center gap-1 rounded-full border border-sky-200 bg-sky-50 px-2 py-0.5 text-[10px] font-bold text-sky-700">
+                            <Accessibility className="h-3 w-3" />
+                            PMR
+                          </span>
+                        )}
+                      </div>
                     </td>
                     <td className="px-6 py-3.5">
                       <div className="flex flex-wrap gap-1.5">
@@ -337,22 +379,42 @@ export function ReservationsTab({
             </div>
 
             <form onSubmit={handleSubmit} className="space-y-4 px-6 py-5">
-              <div>
-                <label
-                  htmlFor="res-titular"
-                  className="mb-1 block text-xs font-semibold text-slate-700"
-                >
-                  Titular (Visitor / Host) *
-                </label>
-                <input
-                  id="res-titular"
-                  type="text"
-                  required
-                  value={titular}
-                  onChange={(e) => setTitular(e.target.value)}
-                  placeholder="e.g. Carlos Mendoza"
-                  className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm focus:border-rewe-navy focus:outline-none focus:ring-2 focus:ring-rewe-navy/20"
-                />
+              <div className="grid gap-4 sm:grid-cols-2">
+                <div>
+                  <label
+                    htmlFor="res-titular"
+                    className="mb-1 block text-xs font-semibold text-slate-700"
+                  >
+                    Titular (Visitor / Host) *
+                  </label>
+                  <input
+                    id="res-titular"
+                    type="text"
+                    required
+                    value={titular}
+                    onChange={(e) => setTitular(e.target.value)}
+                    placeholder="e.g. Carlos Mendoza"
+                    className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm focus:border-rewe-navy focus:outline-none focus:ring-2 focus:ring-rewe-navy/20"
+                  />
+                </div>
+                <div>
+                  <label
+                    htmlFor="res-vehicle-type"
+                    className="mb-1 block text-xs font-semibold text-slate-700"
+                  >
+                    Vehicle Type
+                  </label>
+                  <select
+                    id="res-vehicle-type"
+                    value={vehicleType}
+                    onChange={(e) => setVehicleType(e.target.value as VehicleTypeOption)}
+                    className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm text-rewe-midnight focus:border-rewe-navy focus:outline-none focus:ring-2 focus:ring-rewe-navy/20"
+                  >
+                    <option value="standard">Standard</option>
+                    <option value="electric">Electric (EV)</option>
+                    <option value="disabled">Accessible (PMR)</option>
+                  </select>
+                </div>
               </div>
 
               <div className="grid gap-4 sm:grid-cols-2">

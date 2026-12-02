@@ -1,5 +1,5 @@
 substitutions:
-  _REGION: us-central1
+  _REGION: europe-southwest1
   _READER_SERVICE: parking-agentic-reader-service
   _WEBSERVICE: rewemalaga26agp-373
   _READER_MODE: mock
@@ -28,7 +28,7 @@ steps:
       - 'push'
       - 'gcr.io/$PROJECT_ID/${_READER_SERVICE}:$BUILD_ID'
 
-  # 2. Deploy Agentic Reader privately (--no-allow-unauthenticated) with Secret Manager bindings
+  # 2. Deploy Agentic Reader privately (--no-allow-unauthenticated) in EU (europe-southwest1) & bind OIDC invoker IAM
   - name: 'gcr.io/google.com/cloudsdktool/cloud-sdk'
     entrypoint: bash
     args:
@@ -44,6 +44,19 @@ steps:
           --set-env-vars "NODE_ENV=production,READER_MODE=${_READER_MODE},ALLOW_LIVE_WRITES=${_ALLOW_LIVE_WRITES}" \
           --set-secrets "PORTAL_URL=equinsa-portal-url:latest,PORTAL_USERNAME=equinsa-username:latest,PORTAL_PASSWORD=equinsa-password:latest,GEMINI_API_KEY=gemini-api-key:latest,READER_API_KEY=reader-api-key:latest" \
           --quiet
+
+        PROJECT_NUMBER=$(gcloud projects describe $PROJECT_ID --format='value(projectNumber)')
+        RUNTIME_SA=$(gcloud run services describe ${_WEBSERVICE} --region ${_REGION} --format='value(spec.template.spec.serviceAccountName)' 2>/dev/null || true)
+        if [ -z "${RUNTIME_SA}" ]; then
+          RUNTIME_SA="${PROJECT_NUMBER}-compute@developer.gserviceaccount.com"
+        fi
+        gcloud run services add-iam-policy-binding ${_READER_SERVICE} \
+          --region ${_REGION} \
+          --platform managed \
+          --member="serviceAccount:${RUNTIME_SA}" \
+          --role="roles/run.invoker" \
+          --quiet
+
         gcloud run services describe ${_READER_SERVICE} \
           --region ${_REGION} \
           --format 'value(status.url)' > /workspace/reader_url.txt
@@ -63,7 +76,7 @@ steps:
       - 'push'
       - 'gcr.io/$PROJECT_ID/${_WEBSERVICE}:$BUILD_ID'
 
-  # 4. Deploy WebService publicly with Secret Manager bindings & Reader URL
+  # 4. Deploy WebService publicly in EU (europe-southwest1) with Secret Manager, Firestore & Reader URL
   - name: 'gcr.io/google.com/cloudsdktool/cloud-sdk'
     entrypoint: bash
     args:
@@ -76,7 +89,7 @@ steps:
           --platform managed \
           --port 8080 \
           --allow-unauthenticated \
-          --set-env-vars "^|^NODE_ENV=production|PARKING_MODE=reader|PARKING_READER_URL=${READER_URL}|DISABLE_DEMO_SWITCH=true|ADMIN_EMAILS=${_ADMIN_EMAILS}|FIREBASE_API_KEY=${_FIREBASE_API_KEY}|FIREBASE_AUTH_DOMAIN=${_FIREBASE_AUTH_DOMAIN}|FIREBASE_PROJECT_ID=${_FIREBASE_PROJECT_ID}|FIREBASE_STORAGE_BUCKET=${_FIREBASE_STORAGE_BUCKET}|FIREBASE_MESSAGING_SENDER_ID=${_FIREBASE_MESSAGING_SENDER_ID}|FIREBASE_APP_ID=${_FIREBASE_APP_ID}" \
+          --set-env-vars "^|^NODE_ENV=production|PARKING_MODE=reader|PARKING_READER_URL=${READER_URL}|DISABLE_DEMO_SWITCH=true|FIRESTORE_ENABLED=true|ADMIN_EMAILS=${_ADMIN_EMAILS}|FIREBASE_API_KEY=${_FIREBASE_API_KEY}|FIREBASE_AUTH_DOMAIN=${_FIREBASE_AUTH_DOMAIN}|FIREBASE_PROJECT_ID=${_FIREBASE_PROJECT_ID}|FIREBASE_STORAGE_BUCKET=${_FIREBASE_STORAGE_BUCKET}|FIREBASE_MESSAGING_SENDER_ID=${_FIREBASE_MESSAGING_SENDER_ID}|FIREBASE_APP_ID=${_FIREBASE_APP_ID}" \
           --set-secrets "READER_API_KEY=reader-api-key:latest,SESSION_SECRET=session-secret:latest,TEAMS_WEBHOOK_URL=teams-webhook-url:latest,SMTP_PASS=smtp-password:latest" \
           --quiet
 

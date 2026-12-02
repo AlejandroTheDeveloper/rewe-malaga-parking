@@ -7,8 +7,12 @@
     "services/*"
   ],
   "scripts": {
-    "start:reader": "npm --prefix services/parking-reader-service run start",
-    "dev:reader": "npm --prefix services/parking-reader-service run dev",
+    "start:reader": "npm --prefix services/parking-agentic-reader-service run start",
+    "dev:reader": "npm --prefix services/parking-agentic-reader-service run dev",
+    "start:reader:simulator": "node -e \"const { spawn } = require('node:child_process'); const child = spawn('npm', ['--prefix', 'services/parking-agentic-reader-service', 'run', 'start'], { stdio: 'inherit', shell: process.platform === 'win32', env: { ...process.env, READER_MODE: 'simulator' } }); child.on('exit', (code) => process.exit(code ?? 0));\"",
+    "dev:reader:simulator": "node -e \"const { spawn } = require('node:child_process'); const child = spawn('npm', ['--prefix', 'services/parking-agentic-reader-service', 'run', 'dev'], { stdio: 'inherit', shell: process.platform === 'win32', env: { ...process.env, READER_MODE: 'simulator' } }); child.on('exit', (code) => process.exit(code ?? 0));\"",
+    "build:reader": "npm --prefix services/parking-agentic-reader-service run build",
+    "test:reader": "npm --prefix services/parking-agentic-reader-service run test",
     "start:web": "npm --prefix services/webservice run start",
     "dev:web": "npm --prefix services/webservice run dev"
   }
