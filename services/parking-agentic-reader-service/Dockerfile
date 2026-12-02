@@ -33,6 +33,8 @@ COPY package.json package-lock.json* ./
 RUN npm ci --omit=dev
 COPY --from=builder /app/dist ./dist
 COPY --from=builder /app/openapi.yaml ./openapi.yaml
+RUN chown -R node:node /app
 
-EXPOSE 4001
+USER node
+EXPOSE 8080
 CMD ["node", "dist/index.js"]

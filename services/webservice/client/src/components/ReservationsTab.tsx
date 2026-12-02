@@ -1,7 +1,8 @@
 import { useMemo, useState, type FormEvent } from 'react';
-import { Plus, Search, Trash2, X } from 'lucide-react';
+import { Lock, Plus, RefreshCw, Search, Trash2, X, Zap } from 'lucide-react';
 import type {
   CreateReservationInput,
+  PortalMode,
   Reservation,
   ReservationTab,
 } from '../types/parking';
@@ -16,7 +17,10 @@ interface ReservationsTabProps {
   reservations: Reservation[];
   activeTab: ReservationTab;
   loading: boolean;
+  mode?: PortalMode;
+  allowLiveWrites?: boolean;
   onChangeTab: (tab: ReservationTab) => void;
+  onRefresh?: () => Promise<void>;
   onCreateReservation: (input: CreateReservationInput) => Promise<void>;
   onCancelReservation: (id: string) => Promise<void>;
 }
@@ -32,10 +36,14 @@ export function ReservationsTab({
   reservations,
   activeTab,
   loading,
+  mode,
+  allowLiveWrites,
   onChangeTab,
+  onRefresh,
   onCreateReservation,
   onCancelReservation,
 }: ReservationsTabProps) {
+  const isLive = mode === 'reader' || mode === 'live';
   const [query, setQuery] = useState('');
   const [modalOpen, setModalOpen] = useState(false);
   const [cancellingId, setCancellingId] = useState<string | null>(null);
@@ -126,9 +134,32 @@ export function ReservationsTab({
       <section className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
         <div className="flex flex-col gap-4 border-b border-slate-100 px-6 py-4 lg:flex-row lg:items-center lg:justify-between">
           <div>
-            <h2 className="text-base font-semibold text-slate-900">
-              Reservations (Reservas)
-            </h2>
+            <div className="flex flex-wrap items-center gap-2">
+              <h2 className="text-base font-semibold text-rewe-midnight">
+                Reservations (Reservas)
+              </h2>
+              {isLive && (
+                <span
+                  className={`inline-flex items-center gap-1 rounded-full border px-2.5 py-0.5 text-[11px] font-semibold ${
+                    allowLiveWrites
+                      ? 'border-emerald-200 bg-emerald-50 text-emerald-700'
+                      : 'border-rewe-iceBorder bg-rewe-ice text-rewe-navy'
+                  }`}
+                >
+                  {allowLiveWrites ? (
+                    <>
+                      <Zap className="h-3 w-3" />
+                      Live writes ON
+                    </>
+                  ) : (
+                    <>
+                      <Lock className="h-3 w-3" />
+                      Read-only sync (local overlay)
+                    </>
+                  )}
+                </span>
+              )}
+            </div>
             <p className="text-xs text-slate-500">
               Equinsa Parking visitor bookings synced across portal &amp; self-service links
             </p>
@@ -145,6 +176,18 @@ export function ReservationsTab({
                 className="w-full rounded-xl border border-slate-300 bg-white py-1.5 pl-9 pr-3 text-sm text-rewe-midnight placeholder:text-slate-400 focus:border-rewe-navy focus:outline-none focus:ring-2 focus:ring-rewe-navy/20 sm:w-64"
               />
             </div>
+
+            {onRefresh && (
+              <button
+                type="button"
+                disabled={loading}
+                onClick={() => void onRefresh()}
+                className="inline-flex items-center gap-1.5 rounded-full border border-slate-300 bg-white px-3.5 py-2 text-xs font-semibold text-rewe-navy shadow-sm transition hover:bg-rewe-ice/50 disabled:opacity-60"
+              >
+                <RefreshCw className={`h-3.5 w-3.5 ${loading ? 'animate-spin' : ''}`} />
+                <span>Refresh from Portal</span>
+              </button>
+            )}
 
             <button
               type="button"

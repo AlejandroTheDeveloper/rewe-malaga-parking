@@ -17,6 +17,7 @@ export interface AppConfig {
   geminiApiKey?: string;
   geminiModel: string;
   publicBaseUrl?: string;
+  readerApiKey?: string;
   headless: boolean;
   simulatorPort: number;
 }
@@ -54,12 +55,18 @@ export function loadDotEnv(customPath?: string): void {
   }
 }
 
+function cleanSecretValue(val?: string): string | undefined {
+  const s = val?.trim();
+  if (!s || s.startsWith("REPLACE_WITH_")) return undefined;
+  return s;
+}
+
 export function resolveReaderMode(env: NodeJS.ProcessEnv = process.env): ReaderMode {
   const raw = env.READER_MODE?.trim().toLowerCase();
   if (raw === "simulator" || raw === "live" || raw === "mock") {
     return raw;
   }
-  if (env.PORTAL_URL && env.PORTAL_URL.trim().length > 0) {
+  if (cleanSecretValue(env.PORTAL_URL)) {
     return "live";
   }
   return "mock";
@@ -76,14 +83,15 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
     allowLiveWrites: env.ALLOW_LIVE_WRITES?.trim().toLowerCase() === "true",
     parkingSiteId: env.PARKING_SITE_ID?.trim() || "malaga-equinsa",
     sitesConfigPath: env.SITES_CONFIG_PATH?.trim() || undefined,
-    portalUrl: env.PORTAL_URL?.trim() || undefined,
-    portalUsername: env.PORTAL_USERNAME?.trim() || "Youssef.Ayad@rewe-group.com",
-    portalPassword: env.PORTAL_PASSWORD ?? "rewe-parking-demo",
+    portalUrl: cleanSecretValue(env.PORTAL_URL),
+    portalUsername: cleanSecretValue(env.PORTAL_USERNAME) || "Youssef.Ayad@rewe-group.com",
+    portalPassword: cleanSecretValue(env.PORTAL_PASSWORD) ?? "rewe-parking-demo",
     chromePath: env.CHROME_PATH?.trim() || undefined,
     cacheTtlMs: Number.isFinite(cacheTtlMs) && cacheTtlMs >= 0 ? cacheTtlMs : 15000,
-    geminiApiKey: env.GEMINI_API_KEY?.trim() || undefined,
+    geminiApiKey: cleanSecretValue(env.GEMINI_API_KEY),
     geminiModel: env.GEMINI_MODEL?.trim() || "gemini-2.5-flash",
     publicBaseUrl: env.PUBLIC_BASE_URL?.trim() || undefined,
+    readerApiKey: env.READER_API_KEY?.trim() || undefined,
     headless: env.HEADLESS?.trim().toLowerCase() !== "false",
     simulatorPort: Number.isFinite(simulatorPort) && simulatorPort >= 0 ? simulatorPort : 0,
   };

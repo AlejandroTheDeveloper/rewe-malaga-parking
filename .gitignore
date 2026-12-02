@@ -2,6 +2,9 @@
 node_modules/
 package-lock.json
 
+# Runtime state files
+services/webservice/data/
+
 # Environment variables (contains secrets/tokens)
 .env
 .env.*

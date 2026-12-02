@@ -1,13 +1,18 @@
 import { getFirebaseIdToken } from '../auth/firebase';
 import type {
+  AuthMeResponse,
+  AuthUser,
   CreateInviteInput,
   CreateReservationInput,
   EmployeePass,
+  NotificationConfig,
+  NotificationLogEntry,
   ParkingStatus,
   PublicInviteLookup,
   RedeemInviteInput,
   Reservation,
   ReservationTab,
+  UserRole,
   VisitorInvite,
 } from '../types/parking';
 
@@ -26,6 +31,7 @@ export class ApiError extends Error {
 async function request<T>(path: string, init?: RequestInit): Promise<T> {
   const token = !path.startsWith('/api/public/') ? await getFirebaseIdToken() : null;
   const res = await fetch(path, {
+    credentials: 'include',
     ...init,
     headers: {
       'Content-Type': 'application/json',
@@ -77,9 +83,12 @@ export const parkingApi = {
     return res as ParkingStatus;
   },
 
-  async getPasses(q = ''): Promise<EmployeePass[]> {
-    const params = q.trim() ? `?q=${encodeURIComponent(q.trim())}` : '';
-    const res = await request<{ passes: EmployeePass[] }>(`/api/passes${params}`);
+  async getPasses(q = '', options?: { refresh?: boolean }): Promise<EmployeePass[]> {
+    const params = new URLSearchParams();
+    if (q.trim()) params.set('q', q.trim());
+    if (options?.refresh) params.set('refresh', 'true');
+    const qs = params.toString();
+    const res = await request<{ passes: EmployeePass[] }>(`/api/passes${qs ? `?${qs}` : ''}`);
     return res.passes;
   },
 
@@ -90,10 +99,15 @@ export const parkingApi = {
     );
   },
 
-  async getReservations(tab: ReservationTab = 'today', q = ''): Promise<Reservation[]> {
+  async getReservations(
+    tab: ReservationTab = 'today',
+    q = '',
+    options?: { refresh?: boolean }
+  ): Promise<Reservation[]> {
     const params = new URLSearchParams();
     params.set('tab', tab);
     if (q.trim()) params.set('q', q.trim());
+    if (options?.refresh) params.set('refresh', 'true');
     const res = await request<{ reservations: Reservation[] }>(
       `/api/reservations?${params.toString()}`
     );
@@ -150,5 +164,71 @@ export const parkingApi = {
         body: JSON.stringify(input),
       }
     );
+  },
+
+  getAuthMe(): Promise<AuthMeResponse> {
+    return request<AuthMeResponse>('/api/auth/me');
+  },
+
+  async login(email: string, password: string): Promise<AuthUser> {
+    const res = await request<{ user: AuthUser }>('/api/auth/login', {
+      method: 'POST',
+      body: JSON.stringify({ email, password }),
+    });
+    return res.user;
+  },
+
+  logout(): Promise<{ ok: boolean }> {
+    return request<{ ok: boolean }>('/api/auth/logout', {
+      method: 'POST',
+    });
+  },
+
+  async switchProfile(role: UserRole): Promise<AuthUser> {
+    const res = await request<{ user: AuthUser }>('/api/auth/switch-profile', {
+      method: 'POST',
+      body: JSON.stringify({ role }),
+    });
+    return res.user;
+  },
+
+  async getNotificationConfig(): Promise<NotificationConfig> {
+    const res = await request<NotificationConfig | { config: NotificationConfig }>(
+      '/api/notifications/config'
+    );
+    if ('config' in res && res.config) {
+      return res.config;
+    }
+    return res as NotificationConfig;
+  },
+
+  async updateNotificationConfig(config: NotificationConfig): Promise<NotificationConfig> {
+    const res = await request<NotificationConfig | { config: NotificationConfig }>(
+      '/api/notifications/config',
+      {
+        method: 'PUT',
+        body: JSON.stringify(config),
+      }
+    );
+    if ('config' in res && res.config) {
+      return res.config;
+    }
+    return res as NotificationConfig;
+  },
+
+  async testNotifications(input: {
+    channel?: 'all' | 'teams' | 'email';
+    simulateFull?: boolean;
+  }): Promise<NotificationLogEntry[]> {
+    const res = await request<{ results: NotificationLogEntry[] }>('/api/notifications/test', {
+      method: 'POST',
+      body: JSON.stringify(input),
+    });
+    return res.results;
+  },
+
+  async getNotificationHistory(): Promise<NotificationLogEntry[]> {
+    const res = await request<{ history: NotificationLogEntry[] }>('/api/notifications/history');
+    return res.history;
   },
 };

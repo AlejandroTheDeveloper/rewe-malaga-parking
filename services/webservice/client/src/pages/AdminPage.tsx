@@ -1,27 +1,38 @@
 import { useCallback, useEffect, useState } from 'react';
 import {
+  Bell,
   CalendarDays,
   IdCard,
   LayoutDashboard,
   Link2,
 } from 'lucide-react';
-import { parkingApi } from '../api/client';
+import { ApiError, parkingApi } from '../api/client';
+import {
+  initFirebaseAuth,
+  logoutFirebase,
+  subscribeAuthState,
+} from '../auth/firebase';
+import { AlertsTab } from '../components/AlertsTab';
 import { BrandHeader } from '../components/BrandHeader';
 import { EmployeePassesTab } from '../components/EmployeePassesTab';
 import { OverviewTab } from '../components/OverviewTab';
 import { ReservationsTab } from '../components/ReservationsTab';
+import { UserAvailabilityView } from '../components/UserAvailabilityView';
 import { VisitorLinksTab } from '../components/VisitorLinksTab';
+import { LoginPage } from './LoginPage';
 import type {
+  AuthUser,
   CreateInviteInput,
   CreateReservationInput,
   EmployeePass,
   ParkingStatus,
   Reservation,
   ReservationTab,
+  UserRole,
   VisitorInvite,
 } from '../types/parking';
 
-type AdminSection = 'overview' | 'links' | 'passes' | 'reservations';
+type AdminSection = 'overview' | 'links' | 'passes' | 'reservations' | 'alerts';
 
 const NAV_ITEMS: {
   id: AdminSection;
@@ -33,71 +44,197 @@ const NAV_ITEMS: {
   { id: 'links', label: 'Visitor Links', sublabel: 'Send Link', icon: Link2 },
   { id: 'passes', label: 'Employee Passes', sublabel: 'Pases', icon: IdCard },
   { id: 'reservations', label: 'Reservations', sublabel: 'Reservas', icon: CalendarDays },
+  { id: 'alerts', label: 'Alerts & Notifications', sublabel: 'Alerts', icon: Bell },
 ];
 
-interface AdminPageProps {
-  userEmail?: string | null;
-  onLogout?: () => void;
-}
+export function AdminPage() {
+  const [authChecked, setAuthChecked] = useState(false);
+  const [firebaseEnabled, setFirebaseEnabled] = useState(false);
+  const [demoSwitchEnabled, setDemoSwitchEnabled] = useState(true);
+  const [authUser, setAuthUser] = useState<AuthUser | null>(null);
+  const [switchingRole, setSwitchingRole] = useState(false);
 
-export function AdminPage({ userEmail, onLogout }: AdminPageProps) {
   const [section, setSection] = useState<AdminSection>('overview');
+  const [userSection, setUserSection] = useState<'availability' | 'alerts'>('availability');
   const [status, setStatus] = useState<ParkingStatus | null>(null);
   const [passes, setPasses] = useState<EmployeePass[]>([]);
   const [invites, setInvites] = useState<VisitorInvite[]>([]);
   const [reservations, setReservations] = useState<Reservation[]>([]);
   const [reservationTab, setReservationTab] = useState<ReservationTab>('today');
 
-  const [loadingInitial, setLoadingInitial] = useState(true);
+  const [loadingData, setLoadingData] = useState(false);
   const [loadingReservations, setLoadingReservations] = useState(false);
   const [syncing, setSyncing] = useState(false);
   const [busyPassId, setBusyPassId] = useState<string | null>(null);
   const [bannerError, setBannerError] = useState<string | null>(null);
 
-  const loadAll = useCallback(async (resTab: ReservationTab) => {
-    setBannerError(null);
-    try {
-      const [statusData, passesData, invitesData, reservationsData] = await Promise.all([
-        parkingApi.getStatus(),
-        parkingApi.getPasses(),
-        parkingApi.getInvites(),
-        parkingApi.getReservations(resTab),
-      ]);
-      setStatus(statusData);
-      setPasses(passesData);
-      setInvites(invitesData);
-      setReservations(reservationsData);
-    } catch (err) {
-      setBannerError(
-        err instanceof Error
-          ? err.message
-          : 'Unable to reach REWE ParkingTA API. Check that the backend server is running.'
-      );
-    } finally {
-      setLoadingInitial(false);
+  const handleApiError = useCallback((err: unknown, fallback: string) => {
+    if (err instanceof ApiError && err.status === 401) {
+      setAuthUser(null);
+      setStatus(null);
+      setPasses([]);
+      setInvites([]);
+      setReservations([]);
+      return;
     }
+    setBannerError(err instanceof Error ? err.message : fallback);
   }, []);
 
+  const loadForRole = useCallback(
+    async (user: AuthUser, resTab: ReservationTab) => {
+      setLoadingData(true);
+      setBannerError(null);
+      try {
+        if (user.role === 'user') {
+          // Strict privacy isolation: never call admin-only endpoints for normal user
+          setPasses([]);
+          setInvites([]);
+          setReservations([]);
+          const statusData = await parkingApi.getStatus();
+          setStatus(statusData);
+          return;
+        }
+
+        const [statusData, passesData, invitesData, reservationsData] = await Promise.all([
+          parkingApi.getStatus(),
+          parkingApi.getPasses(),
+          parkingApi.getInvites(),
+          parkingApi.getReservations(resTab),
+        ]);
+        setStatus(statusData);
+        setPasses(passesData);
+        setInvites(invitesData);
+        setReservations(reservationsData);
+      } catch (err) {
+        handleApiError(
+          err,
+          'Unable to reach REWE ParkingTA API. Check that the backend server is running.'
+        );
+      } finally {
+        setLoadingData(false);
+      }
+    },
+    [handleApiError]
+  );
+
+  const resolveSession = useCallback(async () => {
+    const me = await parkingApi.getAuthMe();
+    setDemoSwitchEnabled(me.demoSwitchEnabled);
+    if (typeof me.firebaseAuthEnabled === 'boolean') {
+      setFirebaseEnabled(me.firebaseAuthEnabled);
+    }
+    if (me.authenticated && me.user) {
+      setAuthUser(me.user);
+      await loadForRole(me.user, 'today');
+    } else {
+      setAuthUser(null);
+    }
+  }, [loadForRole]);
+
   useEffect(() => {
-    void loadAll('today');
-  }, [loadAll]);
+    let active = true;
+    let unsubscribeFirebase = () => {};
+
+    const init = async () => {
+      try {
+        const fbState = await initFirebaseAuth();
+        if (!active) return;
+        setFirebaseEnabled(fbState.enabled);
+
+        if (fbState.enabled) {
+          unsubscribeFirebase = subscribeAuthState(() => {
+            if (!active) return;
+            void resolveSession()
+              .catch((err) => {
+                if (active) setBannerError(err instanceof Error ? err.message : 'Auth check failed.');
+              })
+              .finally(() => {
+                if (active) setAuthChecked(true);
+              });
+          });
+        } else {
+          await resolveSession();
+          if (active) setAuthChecked(true);
+        }
+      } catch (err) {
+        if (active) {
+          setBannerError(err instanceof Error ? err.message : 'Unable to check authentication.');
+          setAuthChecked(true);
+        }
+      }
+    };
+
+    void init();
+    return () => {
+      active = false;
+      unsubscribeFirebase();
+    };
+  }, [resolveSession]);
+
+  const handleCredentialLogin = async (email: string, password: string): Promise<AuthUser> => {
+    const user = await parkingApi.login(email, password);
+    setAuthUser(user);
+    setSection('overview');
+    setUserSection('availability');
+    await loadForRole(user, reservationTab);
+    return user;
+  };
+
+  const handleSwitchProfile = async (role: UserRole): Promise<AuthUser> => {
+    setSwitchingRole(true);
+    setBannerError(null);
+    try {
+      const user = await parkingApi.switchProfile(role);
+      setAuthUser(user);
+      setSection('overview');
+      setUserSection('availability');
+      await loadForRole(user, reservationTab);
+      return user;
+    } catch (err) {
+      handleApiError(err, 'Failed to switch profile.');
+      throw err;
+    } finally {
+      setSwitchingRole(false);
+    }
+  };
+
+  const handleLogout = async () => {
+    setBannerError(null);
+    try {
+      await Promise.all([parkingApi.logout(), logoutFirebase()]);
+    } finally {
+      setAuthUser(null);
+      setStatus(null);
+      setPasses([]);
+      setInvites([]);
+      setReservations([]);
+      setSection('overview');
+      setUserSection('availability');
+    }
+  };
 
   const handleSync = async () => {
+    if (!authUser) return;
     setSyncing(true);
     setBannerError(null);
     try {
-      const nextStatus = await parkingApi.syncStatus();
-      setStatus(nextStatus);
-      const [passesData, invitesData, reservationsData] = await Promise.all([
-        parkingApi.getPasses(),
-        parkingApi.getInvites(),
-        parkingApi.getReservations(reservationTab),
-      ]);
-      setPasses(passesData);
-      setInvites(invitesData);
-      setReservations(reservationsData);
+      if (authUser.role === 'admin') {
+        const [nextStatus, passesData, invitesData, reservationsData] = await Promise.all([
+          parkingApi.syncStatus(),
+          parkingApi.getPasses('', { refresh: true }),
+          parkingApi.getInvites(),
+          parkingApi.getReservations(reservationTab, '', { refresh: true }),
+        ]);
+        setStatus(nextStatus);
+        setPasses(passesData);
+        setInvites(invitesData);
+        setReservations(reservationsData);
+      } else {
+        const nextStatus = await parkingApi.syncStatus();
+        setStatus(nextStatus);
+      }
     } catch (err) {
-      setBannerError(err instanceof Error ? err.message : 'Sync failed.');
+      handleApiError(err, 'Sync failed.');
     } finally {
       setSyncing(false);
     }
@@ -111,7 +248,7 @@ export function AdminPage({ userEmail, onLogout }: AdminPageProps) {
       setPasses((prev) => prev.map((p) => (p.id === pass.id ? pass : p)));
       setStatus(nextStatus);
     } catch (err) {
-      setBannerError(err instanceof Error ? err.message : 'Failed to toggle pass presence.');
+      handleApiError(err, 'Failed to toggle pass presence.');
     } finally {
       setBusyPassId(null);
     }
@@ -123,7 +260,7 @@ export function AdminPage({ userEmail, onLogout }: AdminPageProps) {
       const nextStatus = await parkingApi.updateMockConfig({ totalSpots });
       setStatus(nextStatus);
     } catch (err) {
-      setBannerError(err instanceof Error ? err.message : 'Failed to update total spots.');
+      handleApiError(err, 'Failed to update total spots.');
     }
   };
 
@@ -141,7 +278,7 @@ export function AdminPage({ userEmail, onLogout }: AdminPageProps) {
         prev.map((inv) => (inv.token === token ? { ...inv, status: 'revoked' } : inv))
       );
     } catch (err) {
-      setBannerError(err instanceof Error ? err.message : 'Failed to revoke invite.');
+      handleApiError(err, 'Failed to revoke invite.');
     }
   };
 
@@ -149,10 +286,27 @@ export function AdminPage({ userEmail, onLogout }: AdminPageProps) {
     setReservationTab(tab);
     setLoadingReservations(true);
     try {
-      const list = await parkingApi.getReservations(tab);
+      const list = await parkingApi.getReservations(tab, '', { refresh: true });
       setReservations(list);
     } catch (err) {
-      setBannerError(err instanceof Error ? err.message : 'Failed to load reservations.');
+      handleApiError(err, 'Failed to load reservations.');
+    } finally {
+      setLoadingReservations(false);
+    }
+  };
+
+  const handleRefreshReservations = async () => {
+    setLoadingReservations(true);
+    setBannerError(null);
+    try {
+      const [list, nextStatus] = await Promise.all([
+        parkingApi.getReservations(reservationTab, '', { refresh: true }),
+        parkingApi.getStatus(),
+      ]);
+      setReservations(list);
+      setStatus(nextStatus);
+    } catch (err) {
+      handleApiError(err, 'Failed to refresh reservations from portal.');
     } finally {
       setLoadingReservations(false);
     }
@@ -172,18 +326,112 @@ export function AdminPage({ userEmail, onLogout }: AdminPageProps) {
       setStatus(nextStatus);
       setReservations((prev) => prev.filter((r) => r.id !== id));
     } catch (err) {
-      setBannerError(err instanceof Error ? err.message : 'Failed to cancel reservation.');
+      handleApiError(err, 'Failed to cancel reservation.');
     }
   };
 
+  if (!authChecked) {
+    return (
+      <div className="flex min-h-screen items-center justify-center bg-rewe-surface px-4 text-sm font-medium text-slate-500">
+        Loading REWE ParkingTA…
+      </div>
+    );
+  }
+
+  if (!authUser) {
+    return (
+      <LoginPage
+        firebaseEnabled={firebaseEnabled}
+        demoSwitchEnabled={demoSwitchEnabled}
+        onCredentialLogin={handleCredentialLogin}
+        onSwitchProfile={handleSwitchProfile}
+      />
+    );
+  }
+
+  // Normal User View: Parking Availability + Alerts & Notifications only (no admin tabs or PII)
+  if (authUser.role === 'user') {
+    return (
+      <div className="min-h-screen bg-rewe-surface">
+        <BrandHeader
+          status={status}
+          user={authUser}
+          demoSwitchEnabled={demoSwitchEnabled}
+          syncing={syncing}
+          switchingRole={switchingRole}
+          onSync={handleSync}
+          onSwitchRole={handleSwitchProfile}
+          onLogout={handleLogout}
+        />
+
+        <main className="mx-auto max-w-4xl space-y-6 px-4 py-6 sm:px-6">
+          <div
+            role="tablist"
+            aria-label="User views"
+            className="inline-flex rounded-full border border-slate-200 bg-white p-1 shadow-sm"
+          >
+            <button
+              type="button"
+              role="tab"
+              aria-selected={userSection === 'availability'}
+              onClick={() => setUserSection('availability')}
+              className={`inline-flex items-center gap-2 rounded-full px-4 py-2 text-sm font-semibold transition ${
+                userSection === 'availability'
+                  ? 'bg-rewe-navy text-white shadow-sm'
+                  : 'text-slate-600 hover:bg-rewe-ice/50 hover:text-rewe-navy'
+              }`}
+            >
+              <LayoutDashboard className={`h-4 w-4 ${userSection === 'availability' ? 'text-rewe-lime' : ''}`} />
+              Parking Availability
+            </button>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={userSection === 'alerts'}
+              onClick={() => setUserSection('alerts')}
+              className={`inline-flex items-center gap-2 rounded-full px-4 py-2 text-sm font-semibold transition ${
+                userSection === 'alerts'
+                  ? 'bg-rewe-navy text-white shadow-sm'
+                  : 'text-slate-600 hover:bg-rewe-ice/50 hover:text-rewe-navy'
+              }`}
+            >
+              <Bell className={`h-4 w-4 ${userSection === 'alerts' ? 'text-rewe-lime' : ''}`} />
+              Alerts &amp; Notifications
+            </button>
+          </div>
+
+          {bannerError && (
+            <div className="rounded-2xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm font-medium text-rose-800">
+              {bannerError}
+            </div>
+          )}
+
+          {userSection === 'alerts' ? (
+            <AlertsTab />
+          ) : loadingData && !status ? (
+            <div className="rounded-2xl border border-slate-200 bg-white p-12 text-center text-sm text-slate-500 shadow-sm">
+              Loading parking availability…
+            </div>
+          ) : (
+            <UserAvailabilityView status={status} syncing={syncing} onSync={handleSync} />
+          )}
+        </main>
+      </div>
+    );
+  }
+
+  // Admin View
   return (
     <div className="min-h-screen bg-rewe-surface">
       <BrandHeader
         status={status}
+        user={authUser}
+        demoSwitchEnabled={demoSwitchEnabled}
         syncing={syncing}
+        switchingRole={switchingRole}
         onSync={handleSync}
-        userEmail={userEmail}
-        onLogout={onLogout}
+        onSwitchRole={handleSwitchProfile}
+        onLogout={handleLogout}
       />
 
       <div className="mx-auto flex max-w-7xl flex-col gap-6 px-4 py-6 sm:px-6 lg:flex-row">
@@ -231,12 +479,12 @@ export function AdminPage({ userEmail, onLogout }: AdminPageProps) {
         {/* Main Content */}
         <main className="min-w-0 flex-1 space-y-4">
           {bannerError && (
-            <div className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm font-medium text-red-800">
+            <div className="rounded-2xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm font-medium text-rose-800">
               {bannerError}
             </div>
           )}
 
-          {loadingInitial ? (
+          {loadingData && !status ? (
             <div className="rounded-2xl border border-slate-200 bg-white p-12 text-center text-sm text-slate-500 shadow-sm">
               Connecting to REWE ParkingTA portal…
             </div>
@@ -264,6 +512,7 @@ export function AdminPage({ userEmail, onLogout }: AdminPageProps) {
               {section === 'passes' && (
                 <EmployeePassesTab
                   passes={passes}
+                  mode={status?.mode}
                   busyPassId={busyPassId}
                   onTogglePresence={handleTogglePassPresence}
                 />
@@ -274,11 +523,16 @@ export function AdminPage({ userEmail, onLogout }: AdminPageProps) {
                   reservations={reservations}
                   activeTab={reservationTab}
                   loading={loadingReservations}
+                  mode={status?.mode}
+                  allowLiveWrites={status?.allowLiveWrites}
                   onChangeTab={handleChangeReservationTab}
+                  onRefresh={handleRefreshReservations}
                   onCreateReservation={handleCreateReservation}
                   onCancelReservation={handleCancelReservation}
                 />
               )}
+
+              {section === 'alerts' && <AlertsTab />}
             </>
           )}
         </main>

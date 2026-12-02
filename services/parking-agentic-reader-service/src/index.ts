@@ -80,10 +80,10 @@ export async function startService(
     });
   }
 
-  const app = createApp({ provider, siteRegistry });
+  const app = createApp({ provider, siteRegistry, apiKey: config.readerApiKey });
 
   const server = await new Promise<http.Server>((resolve) => {
-    const srv = app.listen(config.port, () => resolve(srv));
+    const srv = app.listen(config.port, "0.0.0.0", () => resolve(srv));
   });
 
   const address = server.address();
@@ -115,7 +115,9 @@ export async function startService(
 const isMain =
   process.argv[1] &&
   (process.argv[1].endsWith("/index.ts") ||
-    process.argv[1].endsWith("/index.js"));
+    process.argv[1].endsWith("\\index.ts") ||
+    process.argv[1].endsWith("/index.js") ||
+    process.argv[1].endsWith("\\index.js"));
 
 if (isMain) {
   loadDotEnv();

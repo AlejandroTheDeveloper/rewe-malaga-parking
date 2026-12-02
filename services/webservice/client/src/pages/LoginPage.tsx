@@ -1,18 +1,27 @@
 import { useState, type FormEvent } from 'react';
-import { AlertTriangle, ArrowRight, Lock, Mail, ShieldCheck, UserPlus } from 'lucide-react';
+import { ArrowRight, Lock, Mail, ShieldCheck, User, UserCog, UserPlus } from 'lucide-react';
 import { loginWithEmail, loginWithGoogle, registerWithEmail } from '../auth/firebase';
 import { ReweDigitalLogo } from '../components/ReweDigitalLogo';
+import type { AuthUser, UserRole } from '../types/parking';
 
 interface LoginPageProps {
   firebaseEnabled: boolean;
-  onDemoAccess: () => void;
+  demoSwitchEnabled: boolean;
+  onCredentialLogin: (email: string, password: string) => Promise<AuthUser>;
+  onSwitchProfile: (role: UserRole) => Promise<AuthUser>;
 }
 
-export function LoginPage({ firebaseEnabled, onDemoAccess }: LoginPageProps) {
+export function LoginPage({
+  firebaseEnabled,
+  demoSwitchEnabled,
+  onCredentialLogin,
+  onSwitchProfile,
+}: LoginPageProps) {
   const [mode, setMode] = useState<'login' | 'register'>('login');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [loading, setLoading] = useState(false);
+  const [switchingRole, setSwitchingRole] = useState<UserRole | null>(null);
   const [error, setError] = useState<string | null>(null);
 
   const handleGoogleLogin = async () => {
@@ -37,15 +46,31 @@ export function LoginPage({ firebaseEnabled, onDemoAccess }: LoginPageProps) {
 
     setLoading(true);
     try {
-      if (mode === 'login') {
-        await loginWithEmail(email.trim(), password);
+      if (firebaseEnabled) {
+        if (mode === 'login') {
+          await loginWithEmail(email.trim(), password);
+        } else {
+          await registerWithEmail(email.trim(), password);
+        }
       } else {
-        await registerWithEmail(email.trim(), password);
+        await onCredentialLogin(email.trim(), password);
       }
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Authentication failed.');
     } finally {
       setLoading(false);
+    }
+  };
+
+  const handleQuickDemo = async (role: UserRole) => {
+    setError(null);
+    setSwitchingRole(role);
+    try {
+      await onSwitchProfile(role);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Unable to enter demo profile.');
+    } finally {
+      setSwitchingRole(null);
     }
   };
 
@@ -72,64 +97,51 @@ export function LoginPage({ firebaseEnabled, onDemoAccess }: LoginPageProps) {
 
         {/* Auth Card */}
         <div className="rounded-3xl border border-white/10 bg-white p-6 shadow-2xl sm:p-8">
-          {!firebaseEnabled && (
-            <div className="mb-5 rounded-xl border border-amber-200 bg-amber-50 p-3.5 text-xs text-amber-900">
-              <div className="flex items-start gap-2">
-                <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-amber-600" />
-                <div>
-                  <p className="font-semibold">Firebase Web Config Pending</p>
-                  <p className="mt-0.5 text-amber-800">
-                    Set <code className="font-mono">FIREBASE_API_KEY</code>,{' '}
-                    <code className="font-mono">FIREBASE_PROJECT_ID</code>, and{' '}
-                    <code className="font-mono">FIREBASE_APP_ID</code> environment variables to enable
-                    live Firebase Authentication.
-                  </p>
-                </div>
-              </div>
-            </div>
-          )}
-
           {error && (
             <div className="mb-4 rounded-xl border border-rose-200 bg-rose-50 px-3.5 py-2.5 text-xs font-medium text-rose-800">
               {error}
             </div>
           )}
 
-          {/* Google Sign-In */}
-          <button
-            type="button"
-            onClick={handleGoogleLogin}
-            disabled={loading || !firebaseEnabled}
-            className="flex w-full items-center justify-center gap-2.5 rounded-full border border-slate-300 bg-white px-5 py-2.5 text-sm font-semibold text-rewe-midnight shadow-sm transition hover:bg-rewe-surface active:scale-[0.99] disabled:cursor-not-allowed disabled:opacity-50"
-          >
-            <svg className="h-4 w-4" viewBox="0 0 24 24" aria-hidden="true">
-              <path
-                fill="#4285F4"
-                d="M23.745 12.27c0-.7-.06-1.4-.19-2.07H12v4.51h6.6c-.29 1.52-1.14 2.82-2.4 3.68v3.05h3.88c2.27-2.09 3.665-5.17 3.665-9.17z"
-              />
-              <path
-                fill="#34A853"
-                d="M12 24c3.24 0 5.95-1.08 7.93-2.91l-3.88-3.05c-1.08.72-2.45 1.16-4.05 1.16-3.12 0-5.77-2.11-6.72-4.96H1.29v3.14C3.26 21.3 7.31 24 12 24z"
-              />
-              <path
-                fill="#FBBC05"
-                d="M5.28 14.24c-.24-.72-.38-1.49-.38-2.24s.14-1.52.38-2.24V6.62H1.29C.47 8.24 0 10.06 0 12s.47 3.76 1.29 5.38l3.99-3.14z"
-              />
-              <path
-                fill="#EA4335"
-                d="M12 4.75c1.77 0 3.35.61 4.6 1.8l3.42-3.42C17.95 1.19 15.24 0 12 0 7.31 0 3.26 2.7 1.29 6.62l3.99 3.14c.95-2.85 3.6-4.96 6.72-4.96z"
-              />
-            </svg>
-            <span>Sign in with Google</span>
-          </button>
+          {/* Google Sign-In (when Firebase Auth is configured) */}
+          {firebaseEnabled && (
+            <>
+              <button
+                type="button"
+                onClick={handleGoogleLogin}
+                disabled={loading || switchingRole !== null}
+                className="flex w-full items-center justify-center gap-2.5 rounded-full border border-slate-300 bg-white px-5 py-2.5 text-sm font-semibold text-rewe-midnight shadow-sm transition hover:bg-rewe-surface active:scale-[0.99] disabled:cursor-not-allowed disabled:opacity-50"
+              >
+                <svg className="h-4 w-4" viewBox="0 0 24 24" aria-hidden="true">
+                  <path
+                    fill="#4285F4"
+                    d="M23.745 12.27c0-.7-.06-1.4-.19-2.07H12v4.51h6.6c-.29 1.52-1.14 2.82-2.4 3.68v3.05h3.88c2.27-2.09 3.665-5.17 3.665-9.17z"
+                  />
+                  <path
+                    fill="#34A853"
+                    d="M12 24c3.24 0 5.95-1.08 7.93-2.91l-3.88-3.05c-1.08.72-2.45 1.16-4.05 1.16-3.12 0-5.77-2.11-6.72-4.96H1.29v3.14C3.26 21.3 7.31 24 12 24z"
+                  />
+                  <path
+                    fill="#FBBC05"
+                    d="M5.28 14.24c-.24-.72-.38-1.49-.38-2.24s.14-1.52.38-2.24V6.62H1.29C.47 8.24 0 10.06 0 12s.47 3.76 1.29 5.38l3.99-3.14z"
+                  />
+                  <path
+                    fill="#EA4335"
+                    d="M12 4.75c1.77 0 3.35.61 4.6 1.8l3.42-3.42C17.95 1.19 15.24 0 12 0 7.31 0 3.26 2.7 1.29 6.62l3.99 3.14c.95-2.85 3.6-4.96 6.72-4.96z"
+                  />
+                </svg>
+                <span>Sign in with Google</span>
+              </button>
 
-          <div className="my-5 flex items-center gap-3">
-            <div className="h-px flex-1 bg-slate-200" />
-            <span className="text-[11px] font-semibold uppercase tracking-wider text-slate-400">
-              or with email
-            </span>
-            <div className="h-px flex-1 bg-slate-200" />
-          </div>
+              <div className="my-5 flex items-center gap-3">
+                <div className="h-px flex-1 bg-slate-200" />
+                <span className="text-[11px] font-semibold uppercase tracking-wider text-slate-400">
+                  or with email
+                </span>
+                <div className="h-px flex-1 bg-slate-200" />
+              </div>
+            </>
+          )}
 
           <form onSubmit={handleEmailSubmit} className="space-y-4">
             <div>
@@ -143,8 +155,8 @@ export function LoginPage({ firebaseEnabled, onDemoAccess }: LoginPageProps) {
                   type="email"
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
-                  placeholder="name@rewe-digital.es"
-                  disabled={!firebaseEnabled || loading}
+                  placeholder="youssef.ayad@rewe-group.com"
+                  disabled={loading || switchingRole !== null}
                   className="w-full rounded-xl border border-slate-300 py-2 pl-10 pr-3 text-sm text-rewe-midnight placeholder:text-slate-400 focus:border-rewe-navy focus:outline-none focus:ring-2 focus:ring-rewe-navy/20 disabled:bg-slate-50"
                 />
               </div>
@@ -162,7 +174,7 @@ export function LoginPage({ firebaseEnabled, onDemoAccess }: LoginPageProps) {
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
                   placeholder="••••••••"
-                  disabled={!firebaseEnabled || loading}
+                  disabled={loading || switchingRole !== null}
                   className="w-full rounded-xl border border-slate-300 py-2 pl-10 pr-3 text-sm text-rewe-midnight placeholder:text-slate-400 focus:border-rewe-navy focus:outline-none focus:ring-2 focus:ring-rewe-navy/20 disabled:bg-slate-50"
                 />
               </div>
@@ -170,7 +182,7 @@ export function LoginPage({ firebaseEnabled, onDemoAccess }: LoginPageProps) {
 
             <button
               type="submit"
-              disabled={!firebaseEnabled || loading}
+              disabled={loading || switchingRole !== null}
               className="flex w-full items-center justify-center gap-2 rounded-full bg-rewe-navy px-5 py-2.5 text-sm font-bold text-white shadow-sm transition hover:bg-rewe-navyLight active:scale-[0.99] disabled:cursor-not-allowed disabled:opacity-50"
             >
               {mode === 'login' ? (
@@ -188,7 +200,7 @@ export function LoginPage({ firebaseEnabled, onDemoAccess }: LoginPageProps) {
           </form>
 
           {firebaseEnabled && (
-            <div className="mt-5 text-center text-xs text-slate-500">
+            <div className="mt-4 text-center text-xs text-slate-500">
               {mode === 'login' ? (
                 <button
                   type="button"
@@ -209,14 +221,33 @@ export function LoginPage({ firebaseEnabled, onDemoAccess }: LoginPageProps) {
             </div>
           )}
 
-          {!firebaseEnabled && (
-            <button
-              type="button"
-              onClick={onDemoAccess}
-              className="mt-4 w-full rounded-full border border-slate-200 bg-rewe-surface px-4 py-2 text-xs font-semibold text-rewe-navy transition hover:bg-rewe-ice"
-            >
-              Continue in Local Preview Mode
-            </button>
+          {/* One-Click Demo Role Switcher (Admin vs Normal User) */}
+          {demoSwitchEnabled && (
+            <div className="mt-6 border-t border-slate-200 pt-5">
+              <p className="mb-3 text-center text-[11px] font-bold uppercase tracking-wider text-slate-400">
+                Demo Quick Access (RBAC Preview)
+              </p>
+              <div className="grid gap-2.5 sm:grid-cols-2">
+                <button
+                  type="button"
+                  disabled={loading || switchingRole !== null}
+                  onClick={() => void handleQuickDemo('admin')}
+                  className="flex items-center justify-center gap-2 rounded-full border border-rewe-navy bg-rewe-navy px-4 py-2 text-xs font-bold text-rewe-lime transition hover:bg-rewe-navyLight disabled:opacity-60"
+                >
+                  <UserCog className="h-4 w-4" />
+                  <span>{switchingRole === 'admin' ? 'Entering…' : 'Demo Admin'}</span>
+                </button>
+                <button
+                  type="button"
+                  disabled={loading || switchingRole !== null}
+                  onClick={() => void handleQuickDemo('user')}
+                  className="flex items-center justify-center gap-2 rounded-full border border-rewe-iceBorder bg-rewe-ice px-4 py-2 text-xs font-bold text-rewe-navy transition hover:bg-rewe-ice/80 disabled:opacity-60"
+                >
+                  <User className="h-4 w-4" />
+                  <span>{switchingRole === 'user' ? 'Entering…' : 'Demo User'}</span>
+                </button>
+              </div>
+            </div>
           )}
         </div>
 

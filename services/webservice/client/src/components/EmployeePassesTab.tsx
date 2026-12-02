@@ -1,21 +1,43 @@
 import { useMemo, useState } from 'react';
 import { ArrowLeftRight, Search } from 'lucide-react';
-import type { EmployeePass } from '../types/parking';
+import type { EmployeePass, PortalMode, PresenceStatus } from '../types/parking';
 import { formatDateTime } from '../utils/format';
 
 interface EmployeePassesTabProps {
   passes: EmployeePass[];
+  mode?: PortalMode;
   busyPassId: string | null;
   onTogglePresence: (id: string) => Promise<void>;
 }
 
+const PRESENCE_STYLES: Record<PresenceStatus, { badge: string; dot: string }> = {
+  Presente: {
+    badge: 'border-emerald-200 bg-emerald-50 text-emerald-700 font-semibold',
+    dot: 'bg-emerald-500',
+  },
+  'En paso': {
+    badge: 'border-sky-200 bg-rewe-ice text-rewe-navy font-semibold',
+    dot: 'bg-rewe-navy',
+  },
+  Ausente: {
+    badge: 'border-amber-200 bg-amber-50 text-amber-800 font-medium',
+    dot: 'bg-amber-500',
+  },
+  Indefinido: {
+    badge: 'border-slate-200 bg-slate-100 text-slate-600 font-medium',
+    dot: 'bg-slate-400',
+  },
+};
+
 export function EmployeePassesTab({
   passes,
+  mode,
   busyPassId,
   onTogglePresence,
 }: EmployeePassesTabProps) {
+  const isMockMode = !mode || mode === 'mock';
   const [query, setQuery] = useState('');
-  const [filterPresence, setFilterPresence] = useState<'all' | 'Presente' | 'Indefinido'>('all');
+  const [filterPresence, setFilterPresence] = useState<'all' | PresenceStatus>('all');
 
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();
@@ -34,19 +56,29 @@ export function EmployeePassesTab({
   }, [passes, query, filterPresence]);
 
   const presentCount = passes.filter((p) => p.estadoPresencia === 'Presente').length;
+  const inTransitCount = passes.filter((p) => p.estadoPresencia === 'En paso').length;
+  const absentCount = passes.filter((p) => p.estadoPresencia === 'Ausente').length;
+  const undefinedCount = passes.filter((p) => p.estadoPresencia === 'Indefinido').length;
 
   return (
     <div className="space-y-4">
       <section className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
         <div className="flex flex-col gap-4 border-b border-slate-100 px-6 py-4 sm:flex-row sm:items-center sm:justify-between">
           <div>
-            <h2 className="text-base font-semibold text-slate-900">
+            <h2 className="text-base font-semibold text-rewe-midnight">
               Employee Passes (Pases)
             </h2>
             <p className="text-xs text-slate-500">
               {passes.length} active passes ·{' '}
-              <span className="font-semibold text-emerald-700">{presentCount} Presente</span> ·{' '}
-              {passes.length - presentCount} Indefinido
+              <span className="font-semibold text-emerald-700">{presentCount} Presente</span>
+              {inTransitCount > 0 && (
+                <>
+                  {' '}
+                  · <span className="font-semibold text-rewe-navy">{inTransitCount} En paso</span>
+                </>
+              )}
+              {absentCount > 0 && <> · {absentCount} Ausente</>}
+              {undefinedCount > 0 && <> · {undefinedCount} Indefinido</>}
             </p>
           </div>
 
@@ -62,8 +94,8 @@ export function EmployeePassesTab({
               />
             </div>
 
-            <div className="inline-flex rounded-full border border-slate-200 bg-rewe-surface p-0.5 text-xs font-semibold">
-              {(['all', 'Presente', 'Indefinido'] as const).map((option) => (
+            <div className="inline-flex flex-wrap rounded-full border border-slate-200 bg-rewe-surface p-0.5 text-xs font-semibold">
+              {(['all', 'Presente', 'En paso', 'Ausente', 'Indefinido'] as const).map((option) => (
                 <button
                   key={option}
                   type="button"
@@ -83,30 +115,31 @@ export function EmployeePassesTab({
 
         <div className="overflow-x-auto">
           <table className="min-w-full divide-y divide-slate-200 text-left text-sm">
-            <thead className="bg-slate-50 text-xs font-semibold uppercase tracking-wider text-slate-500">
+            <thead className="bg-rewe-surface text-xs font-semibold uppercase tracking-wider text-slate-500">
               <tr>
                 <th className="px-6 py-3">Nombre</th>
                 <th className="px-6 py-3">Tipo de Pase</th>
                 <th className="px-6 py-3">Estado Presencia</th>
                 <th className="px-6 py-3">Último Movimiento</th>
                 <th className="px-6 py-3">Matrícula(s)</th>
-                <th className="px-6 py-3 text-right">Simulator</th>
+                {isMockMode && <th className="px-6 py-3 text-right">Simulator</th>}
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100 bg-white">
               {filtered.length === 0 ? (
                 <tr>
-                  <td colSpan={6} className="px-6 py-10 text-center text-sm text-slate-500">
+                  <td colSpan={isMockMode ? 6 : 5} className="px-6 py-10 text-center text-sm text-slate-500">
                     No employee passes match &ldquo;{query}&rdquo;.
                   </td>
                 </tr>
               ) : (
                 filtered.map((pass) => {
                   const isPresent = pass.estadoPresencia === 'Presente';
+                  const badgeStyle = PRESENCE_STYLES[pass.estadoPresencia] ?? PRESENCE_STYLES.Indefinido;
                   return (
                     <tr key={pass.id} className="hover:bg-slate-50/70">
                       <td className="px-6 py-3.5">
-                        <div className="font-medium text-slate-900">{pass.nombre}</div>
+                        <div className="font-medium text-rewe-midnight">{pass.nombre}</div>
                         <div className="text-xs text-slate-400">
                           {pass.numeroPlaza ? `Spot ${pass.numeroPlaza}` : 'Unassigned spot'}
                         </div>
@@ -117,17 +150,10 @@ export function EmployeePassesTab({
                         </span>
                       </td>
                       <td className="whitespace-nowrap px-6 py-3.5">
-                        {isPresent ? (
-                          <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-200 bg-emerald-50 px-2.5 py-0.5 text-xs font-semibold text-emerald-700">
-                            <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />
-                            Presente
-                          </span>
-                        ) : (
-                          <span className="inline-flex items-center gap-1.5 rounded-full border border-slate-200 bg-slate-100 px-2.5 py-0.5 text-xs font-medium text-slate-600">
-                            <span className="h-1.5 w-1.5 rounded-full bg-slate-400" />
-                            Indefinido
-                          </span>
-                        )}
+                        <span className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-xs ${badgeStyle.badge}`}>
+                          <span className={`h-1.5 w-1.5 rounded-full ${badgeStyle.dot}`} />
+                          {pass.estadoPresencia}
+                        </span>
                       </td>
                       <td className="whitespace-nowrap px-6 py-3.5 tabular-nums text-xs text-slate-600">
                         {formatDateTime(pass.ultimoMovimiento)}
@@ -141,17 +167,19 @@ export function EmployeePassesTab({
                           ))}
                         </div>
                       </td>
-                      <td className="whitespace-nowrap px-6 py-3.5 text-right">
-                        <button
-                          type="button"
-                          disabled={busyPassId === pass.id}
-                          onClick={() => onTogglePresence(pass.id)}
-                          className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 py-1 text-xs font-medium text-slate-700 transition hover:bg-slate-50 disabled:opacity-50"
-                        >
-                          <ArrowLeftRight className="h-3.5 w-3.5" />
-                          {isPresent ? 'Set Out' : 'Set In'}
-                        </button>
-                      </td>
+                      {isMockMode && (
+                        <td className="whitespace-nowrap px-6 py-3.5 text-right">
+                          <button
+                            type="button"
+                            disabled={busyPassId === pass.id}
+                            onClick={() => onTogglePresence(pass.id)}
+                            className="inline-flex items-center gap-1 rounded-full border border-slate-200 bg-white px-3 py-1 text-xs font-medium text-rewe-navy transition hover:bg-rewe-ice/60 disabled:opacity-50"
+                          >
+                            <ArrowLeftRight className="h-3.5 w-3.5" />
+                            {isPresent ? 'Set Out' : 'Set In'}
+                          </button>
+                        </td>
+                      )}
                     </tr>
                   );
                 })

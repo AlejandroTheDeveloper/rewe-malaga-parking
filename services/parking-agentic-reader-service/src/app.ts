@@ -1,3 +1,4 @@
+import crypto from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -103,15 +104,25 @@ export interface CreateAppOptions {
   provider: ParkingReaderProvider;
   siteRegistry: SiteRegistry;
   openApiPath?: string;
+  apiKey?: string;
+}
+
+function safeKeyEqual(a: string, b: string): boolean {
+  const bufA = Buffer.from(a, "utf-8");
+  const bufB = Buffer.from(b, "utf-8");
+  if (bufA.length !== bufB.length) return false;
+  return crypto.timingSafeEqual(bufA, bufB);
 }
 
 export function createApp(options: CreateAppOptions): express.Express {
   const { provider, siteRegistry } = options;
   const openApiSpec = loadOpenApiSpec(options.openApiPath);
+  const configuredApiKey = (options.apiKey ?? process.env.READER_API_KEY ?? "").trim();
 
   const app = express();
+  app.set("trust proxy", 1);
   app.use(cors());
-  app.use(express.json());
+  app.use(express.json({ limit: "256kb" }));
 
   const getSiteFromQuery = (req: Request) => {
     const siteParam =
@@ -119,11 +130,30 @@ export function createApp(options: CreateAppOptions): express.Express {
     return siteRegistry.getSite(siteParam);
   };
 
+  // Basic hardening headers
+  app.use((_req: Request, res: Response, next: NextFunction) => {
+    res.setHeader("X-Content-Type-Options", "nosniff");
+    res.setHeader("X-Frame-Options", "DENY");
+    res.setHeader("Referrer-Policy", "no-referrer");
+    next();
+  });
+
   app.get("/api/v1/health", (_req: Request, res: Response) => {
     res.status(200).json({
       status: "ok",
+      authRequired: Boolean(configuredApiKey),
       timestamp: new Date().toISOString(),
     });
+  });
+
+  // Require internal API key on all other /api/v1 endpoints when configured
+  app.use("/api/v1", (req: Request, _res: Response, next: NextFunction) => {
+    if (!configuredApiKey) return next();
+    const provided = req.get("x-api-key")?.trim() ?? "";
+    if (!provided || !safeKeyEqual(provided, configuredApiKey)) {
+      return next(new ApiError(401, "UNAUTHORIZED", "Valid X-API-Key header is required"));
+    }
+    return next();
   });
 
   app.get("/api/v1/openapi.json", (_req: Request, res: Response) => {

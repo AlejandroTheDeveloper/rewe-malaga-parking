@@ -19,7 +19,9 @@ RUN npm ci --omit=dev || npm install --omit=dev
 COPY src/ ./src/
 COPY --from=client-builder /app/client/dist ./client/dist
 COPY client/public ./client/public
+RUN mkdir -p /app/data && chown -R node:node /app
 
+USER node
 EXPOSE 8080
 
 CMD ["node", "src/index.js"]
