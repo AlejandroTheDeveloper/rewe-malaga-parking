@@ -1,3 +1,4 @@
+import { getFirebaseIdToken } from '../auth/firebase';
 import type {
   CreateInviteInput,
   CreateReservationInput,
@@ -23,10 +24,12 @@ export class ApiError extends Error {
 }
 
 async function request<T>(path: string, init?: RequestInit): Promise<T> {
+  const token = !path.startsWith('/api/public/') ? await getFirebaseIdToken() : null;
   const res = await fetch(path, {
     ...init,
     headers: {
       'Content-Type': 'application/json',
+      ...(token ? { Authorization: `Bearer ${token}` } : {}),
       ...(init?.headers ?? {}),
     },
   });

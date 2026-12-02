@@ -35,7 +35,12 @@ const NAV_ITEMS: {
   { id: 'reservations', label: 'Reservations', sublabel: 'Reservas', icon: CalendarDays },
 ];
 
-export function AdminPage() {
+interface AdminPageProps {
+  userEmail?: string | null;
+  onLogout?: () => void;
+}
+
+export function AdminPage({ userEmail, onLogout }: AdminPageProps) {
   const [section, setSection] = useState<AdminSection>('overview');
   const [status, setStatus] = useState<ParkingStatus | null>(null);
   const [passes, setPasses] = useState<EmployeePass[]>([]);
@@ -172,12 +177,18 @@ export function AdminPage() {
   };
 
   return (
-    <div className="min-h-screen bg-slate-50">
-      <BrandHeader status={status} syncing={syncing} onSync={handleSync} />
+    <div className="min-h-screen bg-rewe-surface">
+      <BrandHeader
+        status={status}
+        syncing={syncing}
+        onSync={handleSync}
+        userEmail={userEmail}
+        onLogout={onLogout}
+      />
 
       <div className="mx-auto flex max-w-7xl flex-col gap-6 px-4 py-6 sm:px-6 lg:flex-row">
         {/* Sidebar / Mobile Tab Navigation */}
-        <aside className="shrink-0 lg:w-60">
+        <aside className="shrink-0 lg:w-64">
           <nav
             aria-label="Admin sections"
             className="flex gap-1.5 overflow-x-auto pb-1 lg:sticky lg:top-24 lg:flex-col lg:pb-0"
@@ -190,22 +201,22 @@ export function AdminPage() {
                   key={item.id}
                   type="button"
                   onClick={() => setSection(item.id)}
-                  className={`flex shrink-0 items-center justify-between gap-2 rounded-xl px-3.5 py-2.5 text-left text-sm font-medium transition ${
+                  className={`flex shrink-0 items-center justify-between gap-2 rounded-full px-4 py-2.5 text-left text-sm font-semibold transition lg:rounded-2xl ${
                     active
-                      ? 'bg-rewe-red text-white shadow-sm'
-                      : 'bg-white text-slate-700 ring-1 ring-slate-200 hover:bg-slate-100 lg:bg-transparent lg:ring-0'
+                      ? 'bg-rewe-navy text-white shadow-sm'
+                      : 'bg-white text-slate-700 ring-1 ring-slate-200/80 hover:bg-rewe-ice/60 hover:text-rewe-navy lg:bg-transparent lg:ring-0'
                   }`}
                 >
                   <span className="flex items-center gap-2.5">
-                    <Icon className={`h-4 w-4 ${active ? 'text-white' : 'text-slate-500'}`} />
+                    <Icon className={`h-4 w-4 ${active ? 'text-rewe-lime' : 'text-slate-500'}`} />
                     <span>{item.label}</span>
                   </span>
                   {item.sublabel && (
                     <span
-                      className={`hidden rounded px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide lg:inline-block ${
+                      className={`hidden rounded-full px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide lg:inline-block ${
                         active
-                          ? 'bg-white/20 text-white'
-                          : 'bg-slate-200/70 text-slate-500'
+                          ? 'bg-rewe-lime/20 text-rewe-lime'
+                          : 'bg-slate-200/70 text-slate-600'
                       }`}
                     >
                       {item.sublabel}

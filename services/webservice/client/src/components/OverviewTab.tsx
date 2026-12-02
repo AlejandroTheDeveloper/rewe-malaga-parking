@@ -68,18 +68,18 @@ export function OverviewTab({
 
   return (
     <div className="space-y-6">
-      {/* Live Availability Hero */}
-      <section className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
-        <div className="flex flex-col justify-between gap-6 p-6 lg:flex-row lg:items-center">
-          <div className="space-y-2">
-            <div className="flex items-center gap-2">
+      {/* Live Availability Hero (REWE digital Navy & Electric Lime) */}
+      <section className="overflow-hidden rounded-3xl bg-gradient-to-br from-rewe-navy via-rewe-navy to-rewe-midnight text-white shadow-lg">
+        <div className="flex flex-col justify-between gap-6 p-6 sm:p-7 lg:flex-row lg:items-center">
+          <div className="space-y-2.5">
+            <div className="flex flex-wrap items-center gap-2">
               <span
-                className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-xs font-semibold ${
+                className={`inline-flex items-center gap-1.5 rounded-full px-3 py-0.5 text-xs font-bold ${
                   isFull
-                    ? 'bg-red-100 text-red-700'
+                    ? 'bg-rose-500/20 text-rose-200 ring-1 ring-rose-400/40'
                     : isTight
-                      ? 'bg-amber-100 text-amber-800'
-                      : 'bg-emerald-100 text-emerald-700'
+                      ? 'bg-amber-400/20 text-amber-200 ring-1 ring-amber-300/40'
+                      : 'bg-rewe-lime/20 text-rewe-lime ring-1 ring-rewe-lime/40'
                 }`}
               >
                 {isFull ? (
@@ -89,25 +89,25 @@ export function OverviewTab({
                 )}
                 {isFull ? 'Lot Full' : isTight ? 'Limited Availability' : 'Spots Available'}
               </span>
-              <span className="text-xs font-medium text-slate-500">
+              <span className="text-xs font-medium text-rewe-muted">
                 Pass Type: I+D6 - PTA I+D6
               </span>
             </div>
 
-            <div className="flex items-baseline gap-2.5">
+            <div className="flex items-baseline gap-3">
               <span
                 className={`tabular-nums text-4xl font-extrabold tracking-tight sm:text-5xl ${
-                  isFull ? 'text-rewe-red' : 'text-slate-900'
+                  isFull ? 'text-rose-300' : 'text-rewe-lime'
                 }`}
               >
                 {availableSpots} / {totalSpots}
               </span>
-              <span className="text-base font-medium text-slate-600 sm:text-lg">
+              <span className="text-base font-medium text-white/85 sm:text-lg">
                 spots free right now
               </span>
             </div>
 
-            <p className="text-sm text-slate-500">
+            <p className="text-sm text-rewe-muted">
               Live calculation: {totalSpots} total REWE spots minus {occupiedByEmployees} employee{' '}
               {occupiedByEmployees === 1 ? 'vehicle' : 'vehicles'} inside and{' '}
               {reservedForVisitorsToday} active visitor{' '}
@@ -119,7 +119,7 @@ export function OverviewTab({
             <button
               type="button"
               onClick={onQuickSendLink}
-              className="inline-flex items-center gap-2 rounded-xl bg-rewe-red px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-rewe-dark active:scale-[0.99]"
+              className="inline-flex items-center gap-2 rounded-full bg-rewe-lime px-5 py-3 text-sm font-bold text-rewe-navy shadow-md transition hover:bg-rewe-limeHover active:scale-[0.99]"
             >
               <Send className="h-4 w-4" />
               Send Visitor Link
@@ -128,31 +128,31 @@ export function OverviewTab({
         </div>
 
         {/* Capacity Bar */}
-        <div className="border-t border-slate-100 bg-slate-50/70 px-6 py-4">
-          <div className="mb-2 flex items-center justify-between text-xs font-medium text-slate-600">
-            <span>Occupancy ({occupancyPercent}%)</span>
-            <div className="flex items-center gap-4">
-              <span className="inline-flex items-center gap-1.5">
-                <span className="h-2.5 w-2.5 rounded-sm bg-emerald-600" />
+        <div className="border-t border-white/10 bg-rewe-midnight/60 px-6 py-4">
+          <div className="mb-2 flex flex-wrap items-center justify-between gap-2 text-xs font-medium text-rewe-muted">
+            <span className="text-white/90">Occupancy ({occupancyPercent}%)</span>
+            <div className="flex flex-wrap items-center gap-4">
+              <span className="inline-flex items-center gap-1.5 text-white/85">
+                <span className="h-2.5 w-2.5 rounded-sm bg-rewe-lime" />
                 Employees ({occupiedByEmployees})
               </span>
-              <span className="inline-flex items-center gap-1.5">
-                <span className="h-2.5 w-2.5 rounded-sm bg-rewe-red" />
+              <span className="inline-flex items-center gap-1.5 text-white/85">
+                <span className="h-2.5 w-2.5 rounded-sm bg-sky-400" />
                 Visitors ({reservedForVisitorsToday})
               </span>
-              <span className="inline-flex items-center gap-1.5">
-                <span className="h-2.5 w-2.5 rounded-sm bg-slate-200" />
+              <span className="inline-flex items-center gap-1.5 text-white/85">
+                <span className="h-2.5 w-2.5 rounded-sm bg-white/20" />
                 Free ({availableSpots})
               </span>
             </div>
           </div>
-          <div className="flex h-3 w-full overflow-hidden rounded-full bg-slate-200">
+          <div className="flex h-3 w-full overflow-hidden rounded-full bg-white/15">
             <div
-              className="h-full bg-emerald-600 transition-all duration-300"
+              className="h-full bg-rewe-lime transition-all duration-300"
               style={{ width: `${employeePct}%` }}
             />
             <div
-              className="h-full bg-rewe-red transition-all duration-300"
+              className="h-full bg-sky-400 transition-all duration-300"
               style={{ width: `${visitorPct}%` }}
             />
           </div>
@@ -161,16 +161,16 @@ export function OverviewTab({
 
       {/* 3 Breakdown Cards */}
       <section className="grid gap-4 sm:grid-cols-3">
-        <div className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
+        <div className="rounded-2xl border border-slate-200/80 bg-white p-5 shadow-sm">
           <div className="flex items-center justify-between">
             <span className="text-xs font-semibold uppercase tracking-wider text-slate-500">
               Employees Inside
             </span>
-            <span className="rounded-lg bg-emerald-50 p-2 text-emerald-700">
+            <span className="rounded-xl bg-rewe-ice p-2 text-rewe-navy">
               <Car className="h-4 w-4" />
             </span>
           </div>
-          <p className="mt-3 tabular-nums text-3xl font-bold text-slate-900">
+          <p className="mt-3 tabular-nums text-3xl font-extrabold text-rewe-midnight">
             {occupiedByEmployees}
           </p>
           <p className="mt-1 text-xs text-slate-500">
@@ -179,16 +179,16 @@ export function OverviewTab({
           </p>
         </div>
 
-        <div className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
+        <div className="rounded-2xl border border-slate-200/80 bg-white p-5 shadow-sm">
           <div className="flex items-center justify-between">
             <span className="text-xs font-semibold uppercase tracking-wider text-slate-500">
               Today&apos;s Visitor Reservas
             </span>
-            <span className="rounded-lg bg-rewe-light p-2 text-rewe-red">
+            <span className="rounded-xl bg-rewe-navy p-2 text-rewe-lime">
               <CalendarCheck className="h-4 w-4" />
             </span>
           </div>
-          <p className="mt-3 tabular-nums text-3xl font-bold text-slate-900">
+          <p className="mt-3 tabular-nums text-3xl font-extrabold text-rewe-midnight">
             {reservedForVisitorsToday}
           </p>
           <p className="mt-1 text-xs text-slate-500">
@@ -196,22 +196,22 @@ export function OverviewTab({
           </p>
         </div>
 
-        <div className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
+        <div className="rounded-2xl border border-slate-200/80 bg-white p-5 shadow-sm">
           <div className="flex items-center justify-between">
             <span className="text-xs font-semibold uppercase tracking-wider text-slate-500">
               Remaining Free Spots
             </span>
             <span
-              className={`rounded-lg p-2 ${
-                isFull ? 'bg-red-50 text-red-700' : 'bg-slate-100 text-slate-700'
+              className={`rounded-xl p-2 ${
+                isFull ? 'bg-rose-50 text-rose-700' : 'bg-rewe-ice text-rewe-navy'
               }`}
             >
               <Users className="h-4 w-4" />
             </span>
           </div>
           <p
-            className={`mt-3 tabular-nums text-3xl font-bold ${
-              isFull ? 'text-rewe-red' : 'text-slate-900'
+            className={`mt-3 tabular-nums text-3xl font-extrabold ${
+              isFull ? 'text-rose-600' : 'text-rewe-navy'
             }`}
           >
             {availableSpots}
@@ -334,13 +334,13 @@ export function OverviewTab({
                     max={200}
                     value={spotsDraft}
                     onChange={(e) => setSpotsDraft(Number(e.target.value))}
-                    className="w-24 rounded-lg border border-slate-300 bg-white px-3 py-1.5 font-mono text-sm font-semibold text-slate-900 focus:border-rewe-red focus:outline-none focus:ring-2 focus:ring-rewe-red/20"
+                    className="w-24 rounded-lg border border-slate-300 bg-white px-3 py-1.5 font-mono text-sm font-semibold text-rewe-midnight focus:border-rewe-navy focus:outline-none focus:ring-2 focus:ring-rewe-navy/20"
                   />
                   <button
                     type="button"
                     disabled={savingSpots}
                     onClick={() => handleApplySpots(spotsDraft)}
-                    className="rounded-lg bg-slate-900 px-3 py-1.5 text-xs font-semibold text-white transition hover:bg-slate-800 disabled:opacity-50"
+                    className="rounded-full bg-rewe-navy px-4 py-1.5 text-xs font-bold text-white transition hover:bg-rewe-navyLight disabled:opacity-50"
                   >
                     {savingSpots ? 'Saving…' : 'Apply'}
                   </button>
@@ -352,9 +352,9 @@ export function OverviewTab({
                         type="button"
                         disabled={savingSpots}
                         onClick={() => handleApplySpots(preset)}
-                        className={`rounded-md border px-2 py-1 text-xs font-medium transition ${
+                        className={`rounded-full border px-2.5 py-1 text-xs font-semibold transition ${
                           totalSpots === preset
-                            ? 'border-rewe-red bg-rewe-light text-rewe-red'
+                            ? 'border-rewe-navy bg-rewe-ice text-rewe-navy'
                             : 'border-slate-200 bg-white text-slate-600 hover:bg-slate-100'
                         }`}
                       >

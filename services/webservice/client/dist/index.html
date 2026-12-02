@@ -2,18 +2,38 @@
 <html lang="en">
   <head>
     <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>REWE ParkingTA · Málaga TechPark PTA</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+    <title>REWE Parking · Málaga Office</title>
+    
+    <!-- PWA Primary Meta Tags -->
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+    <meta name="apple-mobile-web-app-title" content="REWE Parking" />
+    <meta name="theme-color" content="#00195A" />
+    <meta name="description" content="Real-time parking occupancy, notifications and guest reservation links for REWE digital Spain (Málaga)." />
+    <link rel="manifest" href="/manifest.json" />
+    <link rel="icon" type="image/svg+xml" href="/pwa-icon.svg" />
+    <link rel="apple-touch-icon" href="/pwa-icon.svg" />
+
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link
       href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;600;700&display=swap"
       rel="stylesheet"
     />
-    <script type="module" crossorigin src="/assets/index-NktUTGoW.js"></script>
-    <link rel="stylesheet" crossorigin href="/assets/index-DEvuejUl.css">
+    <script type="module" crossorigin src="/assets/index-JktihdOJ.js"></script>
+    <link rel="stylesheet" crossorigin href="/assets/index-D_SHC9KV.css">
   </head>
-  <body class="bg-slate-50 text-slate-900 antialiased">
+  <body class="bg-rewe-surface text-rewe-midnight antialiased selection:bg-rewe-lime selection:text-rewe-navy">
     <div id="root"></div>
+    <script>
+      if ('serviceWorker' in navigator) {
+        window.addEventListener('load', () => {
+          navigator.serviceWorker.register('/sw.js').catch((err) => {
+            console.warn('PWA service worker registration failed:', err);
+          });
+        });
+      }
+    </script>
   </body>
 </html>

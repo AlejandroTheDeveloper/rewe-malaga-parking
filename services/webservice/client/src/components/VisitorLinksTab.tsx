@@ -120,7 +120,7 @@ export function VisitorLinksTab({
                 <span className="font-medium text-slate-700">x</span> days without Equinsa login.
               </p>
             </div>
-            <span className="rounded-lg bg-rewe-light p-2 text-rewe-red">
+            <span className="rounded-xl bg-rewe-ice p-2 text-rewe-navy">
               <Link2 className="h-4 w-4" />
             </span>
           </div>
@@ -141,7 +141,7 @@ export function VisitorLinksTab({
                   value={hostName}
                   onChange={(e) => setHostName(e.target.value)}
                   placeholder="Youssef Ayad"
-                  className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-900 focus:border-rewe-red focus:outline-none focus:ring-2 focus:ring-rewe-red/20"
+                  className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm text-rewe-midnight focus:border-rewe-navy focus:outline-none focus:ring-2 focus:ring-rewe-navy/20"
                 />
               </div>
 
@@ -158,7 +158,7 @@ export function VisitorLinksTab({
                   value={visitorName}
                   onChange={(e) => setVisitorName(e.target.value)}
                   placeholder="e.g. Laura Martínez"
-                  className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-900 focus:border-rewe-red focus:outline-none focus:ring-2 focus:ring-rewe-red/20"
+                  className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm text-rewe-midnight focus:border-rewe-navy focus:outline-none focus:ring-2 focus:ring-rewe-navy/20"
                 />
               </div>
             </div>
@@ -177,7 +177,7 @@ export function VisitorLinksTab({
                   required
                   value={startDate}
                   onChange={(e) => setStartDate(e.target.value)}
-                  className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-900 focus:border-rewe-red focus:outline-none focus:ring-2 focus:ring-rewe-red/20"
+                  className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm text-rewe-midnight focus:border-rewe-navy focus:outline-none focus:ring-2 focus:ring-rewe-navy/20"
                 />
               </div>
 
@@ -199,7 +199,7 @@ export function VisitorLinksTab({
                     onChange={(e) =>
                       setDurationDays(Math.max(1, Math.min(14, Number(e.target.value) || 1)))
                     }
-                    className="w-20 rounded-lg border border-slate-300 px-3 py-2 font-mono text-sm font-semibold text-slate-900 focus:border-rewe-red focus:outline-none focus:ring-2 focus:ring-rewe-red/20"
+                    className="w-20 rounded-xl border border-slate-300 px-3 py-2 font-mono text-sm font-semibold text-rewe-midnight focus:border-rewe-navy focus:outline-none focus:ring-2 focus:ring-rewe-navy/20"
                   />
                   <div className="flex flex-wrap gap-1">
                     {DURATION_PRESETS.map((d) => (
@@ -207,10 +207,10 @@ export function VisitorLinksTab({
                         key={d}
                         type="button"
                         onClick={() => setDurationDays(d)}
-                        className={`rounded-md border px-2 py-1 text-xs font-medium transition ${
+                        className={`rounded-full border px-2.5 py-1 text-xs font-semibold transition ${
                           durationDays === d
-                            ? 'border-rewe-red bg-rewe-light text-rewe-red'
-                            : 'border-slate-200 bg-white text-slate-600 hover:bg-slate-50'
+                            ? 'border-rewe-navy bg-rewe-navy text-rewe-lime'
+                            : 'border-slate-200 bg-white text-slate-600 hover:bg-rewe-ice/50'
                         }`}
                       >
                         {d}d
@@ -221,9 +221,9 @@ export function VisitorLinksTab({
               </div>
             </div>
 
-            <div className="rounded-lg border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-xs text-slate-600">
+            <div className="rounded-xl border border-rewe-iceBorder bg-rewe-ice/60 px-3.5 py-2.5 text-xs text-rewe-navy">
               Valid parking window:{' '}
-              <span className="font-semibold text-slate-900">
+              <span className="font-semibold">
                 {formatShortDate(startDate)} → {formatShortDate(previewEndDate)}
               </span>{' '}
               ({durationDays} {durationDays === 1 ? 'day' : 'days'})
@@ -242,7 +242,7 @@ export function VisitorLinksTab({
                 value={notes}
                 onChange={(e) => setNotes(e.target.value)}
                 placeholder="e.g. Architecture workshop · Building I+D6"
-                className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-900 focus:border-rewe-red focus:outline-none focus:ring-2 focus:ring-rewe-red/20"
+                className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm text-rewe-midnight focus:border-rewe-navy focus:outline-none focus:ring-2 focus:ring-rewe-navy/20"
               />
             </div>
 
@@ -255,9 +255,9 @@ export function VisitorLinksTab({
             <button
               type="submit"
               disabled={submitting}
-              className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-rewe-red px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-rewe-dark disabled:opacity-60"
+              className="inline-flex w-full items-center justify-center gap-2 rounded-full bg-rewe-navy px-5 py-3 text-sm font-bold text-white shadow-sm transition hover:bg-rewe-navyLight disabled:opacity-60"
             >
-              <Sparkles className="h-4 w-4" />
+              <Sparkles className="h-4 w-4 text-rewe-lime" />
               {submitting ? 'Generating Link…' : 'Generate Visitor Link'}
             </button>
           </form>

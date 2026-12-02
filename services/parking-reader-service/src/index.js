@@ -97,6 +97,6 @@ app.delete('/api/v1/parking/reservations/:id', (req, res) => {
   res.json({ message: 'Reservation cancelled successfully' });
 });
 
-app.listen(PORT, () => {
-  console.log(`🚀 ParkingReader API Service running on http://localhost:${PORT}`);
+app.listen(PORT, '0.0.0.0', () => {
+  console.log(`🚀 ParkingReader API Service running on http://0.0.0.0:${PORT}`);
 });

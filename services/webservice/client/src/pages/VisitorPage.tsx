@@ -12,6 +12,7 @@ import {
   UserCheck,
 } from 'lucide-react';
 import { parkingApi } from '../api/client';
+import { ReweDigitalLogo } from '../components/ReweDigitalLogo';
 import type { PublicInviteLookup, Reservation, VisitorInvite } from '../types/parking';
 import { formatDateTime, formatShortDate, normalizePlate } from '../utils/format';
 
@@ -53,21 +54,21 @@ function ConfirmationPass({ invite, reservation, alreadyRedeemed }: Confirmation
       </div>
 
       {/* Pass Ticket */}
-      <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
-        <div className="flex items-center justify-between bg-slate-900 px-5 py-4 text-white">
+      <div className="overflow-hidden rounded-3xl border border-slate-200 bg-white shadow-md">
+        <div className="flex items-center justify-between bg-rewe-navy px-5 py-4 text-white">
           <div>
-            <p className="text-[11px] font-semibold uppercase tracking-wider text-slate-400">
+            <p className="text-[11px] font-semibold uppercase tracking-wider text-rewe-muted">
               Equinsa Localizador
             </p>
-            <p className="mt-0.5 font-mono text-2xl font-extrabold tracking-wider text-white">
+            <p className="mt-0.5 font-mono text-2xl font-extrabold tracking-wider text-rewe-lime">
               {localizador}
             </p>
           </div>
           <div className="text-right">
-            <p className="text-[11px] font-semibold uppercase tracking-wider text-slate-400">
+            <p className="text-[11px] font-semibold uppercase tracking-wider text-rewe-muted">
               Plaza Asignada
             </p>
-            <p className="mt-0.5 font-mono text-lg font-bold text-emerald-400">{plaza}</p>
+            <p className="mt-0.5 font-mono text-lg font-bold text-rewe-ice">{plaza}</p>
           </div>
         </div>
 
@@ -111,12 +112,12 @@ function ConfirmationPass({ invite, reservation, alreadyRedeemed }: Confirmation
             </div>
           )}
 
-          <div className="rounded-xl border border-blue-100 bg-blue-50/70 p-4 text-xs text-blue-950">
-            <div className="flex items-center gap-1.5 font-semibold">
-              <MapPin className="h-4 w-4 text-blue-700" />
+          <div className="rounded-xl border border-rewe-iceBorder bg-rewe-ice/60 p-4 text-xs text-rewe-midnight">
+            <div className="flex items-center gap-1.5 font-semibold text-rewe-navy">
+              <MapPin className="h-4 w-4 text-rewe-navy" />
               Arrival Instructions · Málaga TechPark PTA (I+D6)
             </div>
-            <ul className="mt-2 list-disc space-y-1 pl-4 text-blue-900">
+            <ul className="mt-2 list-disc space-y-1 pl-4 text-rewe-navy/90">
               <li>Drive up to the REWE / Building I+D6 Equinsa barrier camera.</li>
               <li>
                 License plate recognition (LPR) will automatically open the barrier for your
@@ -233,23 +234,22 @@ export function VisitorPage() {
   const isFull = availability ? !availability.canReserve : false;
 
   return (
-    <div className="min-h-screen bg-slate-100 px-4 py-6 sm:py-10">
+    <div className="min-h-screen bg-rewe-surface px-4 py-6 sm:py-10">
       <div className="mx-auto max-w-lg space-y-5">
-        {/* Standalone REWE Brand Header */}
-        <header className="flex items-center justify-between rounded-2xl border border-slate-200 bg-white px-5 py-4 shadow-sm">
-          <div className="flex items-center gap-3">
-            <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-rewe-red font-extrabold text-white shadow-sm">
-              R
-            </div>
+        {/* Standalone REWE digital Brand Header */}
+        <header className="flex items-center justify-between rounded-2xl bg-rewe-navy px-5 py-4 text-white shadow-md">
+          <div className="flex items-center gap-3.5">
+            <ReweDigitalLogo variant="dark-bg" />
+            <div className="h-6 w-px bg-white/15" aria-hidden="true" />
             <div>
-              <h1 className="text-base font-bold text-slate-900">
-                REWE <span className="text-rewe-red">ParkingTA</span>
+              <h1 className="text-base font-bold text-white">
+                Parking<span className="text-rewe-lime">TA</span>
               </h1>
-              <p className="text-xs text-slate-500">Visitor Parking Self-Service</p>
+              <p className="text-xs text-rewe-muted">Visitor Parking Self-Service</p>
             </div>
           </div>
 
-          <span className="inline-flex items-center gap-1 rounded-full border border-rewe-border bg-rewe-light px-2.5 py-1 text-[11px] font-semibold text-rewe-red">
+          <span className="inline-flex items-center gap-1 rounded-full border border-rewe-lime/35 bg-rewe-lime/15 px-2.5 py-1 text-[11px] font-semibold text-rewe-lime">
             <ShieldCheck className="h-3.5 w-3.5" />
             PTA Málaga
           </span>
@@ -261,9 +261,9 @@ export function VisitorPage() {
             Verifying your parking invitation…
           </div>
         ) : loadError || !lookup || (!lookup.valid && !invite) ? (
-          <div className="rounded-2xl border border-red-200 bg-white p-6 text-center shadow-sm">
-            <AlertCircle className="mx-auto h-10 w-10 text-rewe-red" />
-            <h2 className="mt-3 text-base font-bold text-slate-900">Invalid Parking Link</h2>
+          <div className="rounded-2xl border border-rose-200 bg-white p-6 text-center shadow-sm">
+            <AlertCircle className="mx-auto h-10 w-10 text-rose-600" />
+            <h2 className="mt-3 text-base font-bold text-rewe-midnight">Invalid Parking Link</h2>
             <p className="mt-1 text-sm text-slate-600">
               {loadError || lookup?.reason || 'This visitor parking link could not be found.'}
             </p>
@@ -282,7 +282,7 @@ export function VisitorPage() {
         ) : !lookup.valid || isExpiredOrRevoked ? (
           <div className="rounded-2xl border border-amber-200 bg-white p-6 text-center shadow-sm">
             <AlertCircle className="mx-auto h-10 w-10 text-amber-600" />
-            <h2 className="mt-3 text-base font-bold text-slate-900">
+            <h2 className="mt-3 text-base font-bold text-rewe-midnight">
               {invite?.status === 'revoked'
                 ? 'Invitation Revoked'
                 : invite?.status === 'expired'
@@ -301,25 +301,25 @@ export function VisitorPage() {
             )}
           </div>
         ) : (
-          <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
+          <div className="overflow-hidden rounded-3xl border border-slate-200 bg-white shadow-sm">
             {/* Invitation Details Banner */}
-            <div className="border-b border-slate-100 bg-slate-50/70 p-5">
+            <div className="border-b border-slate-100 bg-rewe-ice/40 p-5">
               <div className="flex items-start justify-between gap-3">
                 <div>
-                  <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-500">
-                    <UserCheck className="h-3.5 w-3.5 text-rewe-red" />
+                  <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-600">
+                    <UserCheck className="h-3.5 w-3.5 text-rewe-navy" />
                     Invited by {invite?.hostName}
                   </span>
-                  <h2 className="mt-1 text-lg font-bold text-slate-900">
+                  <h2 className="mt-1 text-lg font-bold text-rewe-midnight">
                     Register Your Vehicle
                   </h2>
                 </div>
                 {availability && (
                   <span
-                    className={`shrink-0 rounded-full px-2.5 py-1 text-xs font-semibold ${
+                    className={`shrink-0 rounded-full px-3 py-1 text-xs font-bold ${
                       isFull
-                        ? 'bg-red-100 text-red-700'
-                        : 'bg-emerald-100 text-emerald-700'
+                        ? 'bg-rose-100 text-rose-700'
+                        : 'bg-rewe-navy text-rewe-lime'
                     }`}
                   >
                     {isFull
@@ -332,16 +332,16 @@ export function VisitorPage() {
               </div>
 
               {invite && (
-                <div className="mt-3 flex flex-wrap items-center gap-2 rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-xs text-slate-700">
-                  <CalendarRange className="h-4 w-4 text-rewe-red" />
+                <div className="mt-3 flex flex-wrap items-center gap-2 rounded-xl border border-rewe-iceBorder bg-white px-3.5 py-2.5 text-xs text-slate-700">
+                  <CalendarRange className="h-4 w-4 text-rewe-navy" />
                   <span>
-                    <strong className="text-slate-900">
+                    <strong className="text-rewe-midnight">
                       {formatShortDate(invite.startDate)}
                     </strong>{' '}
                     to{' '}
-                    <strong className="text-slate-900">{formatShortDate(invite.endDate)}</strong>
+                    <strong className="text-rewe-midnight">{formatShortDate(invite.endDate)}</strong>
                   </span>
-                  <span className="rounded bg-slate-100 px-1.5 py-0.5 font-semibold text-slate-600">
+                  <span className="rounded-full bg-rewe-ice px-2 py-0.5 font-semibold text-rewe-navy">
                     {invite.durationDays} {invite.durationDays === 1 ? 'day' : 'days'}
                   </span>
                 </div>
@@ -355,8 +355,8 @@ export function VisitorPage() {
             {/* Full Lot Notice or Registration Form */}
             {isFull ? (
               <div className="p-6 text-center">
-                <AlertCircle className="mx-auto h-10 w-10 text-rewe-red" />
-                <h3 className="mt-3 text-base font-bold text-slate-900">
+                <AlertCircle className="mx-auto h-10 w-10 text-rose-600" />
+                <h3 className="mt-3 text-base font-bold text-rewe-midnight">
                   No Parking Spots Available
                 </h3>
                 <p className="mt-1 text-sm text-slate-600">
@@ -384,7 +384,7 @@ export function VisitorPage() {
                     value={visitorName}
                     onChange={(e) => setVisitorName(e.target.value)}
                     placeholder="e.g. Laura Martínez"
-                    className="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm text-slate-900 focus:border-rewe-red focus:outline-none focus:ring-2 focus:ring-rewe-red/20"
+                    className="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm text-rewe-midnight focus:border-rewe-navy focus:outline-none focus:ring-2 focus:ring-rewe-navy/20"
                   />
                 </div>
 
@@ -400,7 +400,7 @@ export function VisitorPage() {
                       <button
                         type="button"
                         onClick={handleAddSecondPlate}
-                        className="inline-flex items-center gap-1 text-xs font-semibold text-rewe-red hover:text-rewe-dark"
+                        className="inline-flex items-center gap-1 text-xs font-semibold text-rewe-navy hover:underline"
                       >
                         <Plus className="h-3.5 w-3.5" />
                         Add second plate
@@ -419,7 +419,7 @@ export function VisitorPage() {
                           value={plate}
                           onChange={(e) => handlePlateChange(index, e.target.value)}
                           placeholder={index === 0 ? '1234ABC' : '5678XYZ (optional)'}
-                          className="w-full rounded-xl border border-slate-300 py-2.5 pl-10 pr-3 font-mono text-sm font-semibold uppercase tracking-wider text-slate-900 focus:border-rewe-red focus:outline-none focus:ring-2 focus:ring-rewe-red/20"
+                          className="w-full rounded-xl border border-slate-300 py-2.5 pl-10 pr-3 font-mono text-sm font-semibold uppercase tracking-wider text-rewe-midnight focus:border-rewe-navy focus:outline-none focus:ring-2 focus:ring-rewe-navy/20"
                         />
                       </div>
                       {index === 1 && (
@@ -427,7 +427,7 @@ export function VisitorPage() {
                           type="button"
                           onClick={handleRemoveSecondPlate}
                           aria-label="Remove second plate"
-                          className="rounded-xl border border-slate-200 p-2.5 text-slate-400 hover:bg-slate-50 hover:text-red-600"
+                          className="rounded-xl border border-slate-200 p-2.5 text-slate-400 hover:bg-slate-50 hover:text-rose-600"
                         >
                           <Trash2 className="h-4 w-4" />
                         </button>
@@ -453,7 +453,7 @@ export function VisitorPage() {
                       value={email}
                       onChange={(e) => setEmail(e.target.value)}
                       placeholder="name@company.com"
-                      className="w-full rounded-xl border border-slate-300 px-3.5 py-2 text-sm text-slate-900 focus:border-rewe-red focus:outline-none focus:ring-2 focus:ring-rewe-red/20"
+                      className="w-full rounded-xl border border-slate-300 px-3.5 py-2 text-sm text-rewe-midnight focus:border-rewe-navy focus:outline-none focus:ring-2 focus:ring-rewe-navy/20"
                     />
                   </div>
                   <div>
@@ -469,13 +469,13 @@ export function VisitorPage() {
                       value={company}
                       onChange={(e) => setCompany(e.target.value)}
                       placeholder="Partner GmbH"
-                      className="w-full rounded-xl border border-slate-300 px-3.5 py-2 text-sm text-slate-900 focus:border-rewe-red focus:outline-none focus:ring-2 focus:ring-rewe-red/20"
+                      className="w-full rounded-xl border border-slate-300 px-3.5 py-2 text-sm text-rewe-midnight focus:border-rewe-navy focus:outline-none focus:ring-2 focus:ring-rewe-navy/20"
                     />
                   </div>
                 </div>
 
                 {submitError && (
-                  <div className="rounded-xl border border-red-200 bg-red-50 px-3.5 py-2.5 text-xs font-medium text-red-700">
+                  <div className="rounded-xl border border-rose-200 bg-rose-50 px-3.5 py-2.5 text-xs font-medium text-rose-700">
                     {submitError}
                   </div>
                 )}
@@ -483,7 +483,7 @@ export function VisitorPage() {
                 <button
                   type="submit"
                   disabled={submitting}
-                  className="w-full rounded-xl bg-rewe-red px-4 py-3 text-sm font-semibold text-white shadow-sm transition hover:bg-rewe-dark active:scale-[0.99] disabled:opacity-60"
+                  className="w-full rounded-full bg-rewe-navy px-5 py-3 text-sm font-bold text-white shadow-sm transition hover:bg-rewe-navyLight active:scale-[0.99] disabled:opacity-60"
                 >
                   {submitting ? 'Confirming Spot…' : 'Confirm Parking Reservation'}
                 </button>

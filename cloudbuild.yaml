@@ -1,7 +1,13 @@
 substitutions:
-  _REGION: europe-southwest1
+  _REGION: us-central1
   _PARKING_READER_SERVICE: parking-reader-service
-  _WEBSERVICE: parking-webservice
+  _WEBSERVICE: rewemalaga26agp-373
+  _FIREBASE_API_KEY: ''
+  _FIREBASE_AUTH_DOMAIN: ''
+  _FIREBASE_PROJECT_ID: ''
+  _FIREBASE_STORAGE_BUCKET: ''
+  _FIREBASE_MESSAGING_SENDER_ID: ''
+  _FIREBASE_APP_ID: ''
 
 steps:
   # 1. Build and push ParkingReader Service
@@ -19,22 +25,22 @@ steps:
       - 'push'
       - 'gcr.io/$PROJECT_ID/${_PARKING_READER_SERVICE}:$BUILD_ID'
 
-  # 2. Deploy ParkingReader to Cloud Run
+  # 2. Deploy ParkingReader to Cloud Run and capture its URL
   - name: 'gcr.io/google.com/cloudsdktool/cloud-sdk'
-    entrypoint: gcloud
+    entrypoint: bash
     args:
-      - 'run'
-      - 'deploy'
-      - '${_PARKING_READER_SERVICE}'
-      - '--image'
-      - 'gcr.io/$PROJECT_ID/${_PARKING_READER_SERVICE}:$BUILD_ID'
-      - '--region'
-      - '${_REGION}'
-      - '--platform'
-      - 'managed'
-      - '--port'
-      - '8080'
-      - '--allow-unauthenticated'
+      - '-c'
+      - |
+        gcloud run deploy ${_PARKING_READER_SERVICE} \
+          --image gcr.io/$PROJECT_ID/${_PARKING_READER_SERVICE}:$BUILD_ID \
+          --region ${_REGION} \
+          --platform managed \
+          --port 8080 \
+          --allow-unauthenticated \
+          --quiet
+        gcloud run services describe ${_PARKING_READER_SERVICE} \
+          --region ${_REGION} \
+          --format 'value(status.url)' > /workspace/reader_url.txt
 
   # 3. Build and push WebService PWA
   - name: 'gcr.io/cloud-builders/docker'
@@ -51,22 +57,21 @@ steps:
       - 'push'
       - 'gcr.io/$PROJECT_ID/${_WEBSERVICE}:$BUILD_ID'
 
-  # 4. Deploy WebService to Cloud Run
+  # 4. Deploy WebService to Cloud Run wired to ParkingReader + Firebase Auth
   - name: 'gcr.io/google.com/cloudsdktool/cloud-sdk'
-    entrypoint: gcloud
+    entrypoint: bash
     args:
-      - 'run'
-      - 'deploy'
-      - '${_WEBSERVICE}'
-      - '--image'
-      - 'gcr.io/$PROJECT_ID/${_WEBSERVICE}:$BUILD_ID'
-      - '--region'
-      - '${_REGION}'
-      - '--platform'
-      - 'managed'
-      - '--port'
-      - '8080'
-      - '--allow-unauthenticated'
+      - '-c'
+      - |
+        READER_URL=$(cat /workspace/reader_url.txt)
+        gcloud run deploy ${_WEBSERVICE} \
+          --image gcr.io/$PROJECT_ID/${_WEBSERVICE}:$BUILD_ID \
+          --region ${_REGION} \
+          --platform managed \
+          --port 8080 \
+          --allow-unauthenticated \
+          --set-env-vars "NODE_ENV=production,PARKING_READER_URL=${READER_URL},FIREBASE_API_KEY=${_FIREBASE_API_KEY},FIREBASE_AUTH_DOMAIN=${_FIREBASE_AUTH_DOMAIN},FIREBASE_PROJECT_ID=${_FIREBASE_PROJECT_ID},FIREBASE_STORAGE_BUCKET=${_FIREBASE_STORAGE_BUCKET},FIREBASE_MESSAGING_SENDER_ID=${_FIREBASE_MESSAGING_SENDER_ID},FIREBASE_APP_ID=${_FIREBASE_APP_ID}" \
+          --quiet
 
 images:
   - 'gcr.io/$PROJECT_ID/${_PARKING_READER_SERVICE}:$BUILD_ID'

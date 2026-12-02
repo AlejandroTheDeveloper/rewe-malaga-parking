@@ -1,11 +1,11 @@
 {
-  "name": "REWE Parking Málaga",
+  "name": "REWE digital · Parking Málaga",
   "short_name": "REWE Parking",
-  "description": "Smart Parking & Guest Reservation Portal for REWE Digital Spain (Málaga)",
+  "description": "Smart Parking & Guest Reservation Portal for REWE digital Spain (Málaga TechPark)",
   "start_url": "/",
   "display": "standalone",
-  "background_color": "#0f172a",
-  "theme_color": "#cc071e",
+  "background_color": "#00195A",
+  "theme_color": "#00195A",
   "orientation": "portrait-primary",
   "icons": [
     {

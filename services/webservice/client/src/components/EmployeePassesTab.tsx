@@ -58,20 +58,20 @@ export function EmployeePassesTab({
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
                 placeholder="Search name, plate, spot…"
-                className="w-full rounded-lg border border-slate-300 bg-white py-1.5 pl-9 pr-3 text-sm text-slate-900 placeholder:text-slate-400 focus:border-rewe-red focus:outline-none focus:ring-2 focus:ring-rewe-red/20 sm:w-64"
+                className="w-full rounded-xl border border-slate-300 bg-white py-1.5 pl-9 pr-3 text-sm text-rewe-midnight placeholder:text-slate-400 focus:border-rewe-navy focus:outline-none focus:ring-2 focus:ring-rewe-navy/20 sm:w-64"
               />
             </div>
 
-            <div className="inline-flex rounded-lg border border-slate-200 bg-slate-50 p-0.5 text-xs font-medium">
+            <div className="inline-flex rounded-full border border-slate-200 bg-rewe-surface p-0.5 text-xs font-semibold">
               {(['all', 'Presente', 'Indefinido'] as const).map((option) => (
                 <button
                   key={option}
                   type="button"
                   onClick={() => setFilterPresence(option)}
-                  className={`rounded-md px-2.5 py-1 transition ${
+                  className={`rounded-full px-3 py-1 transition ${
                     filterPresence === option
-                      ? 'bg-white text-slate-900 shadow-sm'
-                      : 'text-slate-600 hover:text-slate-900'
+                      ? 'bg-rewe-navy text-white shadow-sm'
+                      : 'text-slate-600 hover:text-rewe-navy'
                   }`}
                 >
                   {option === 'all' ? 'All' : option}

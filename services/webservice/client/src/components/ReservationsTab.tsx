@@ -142,23 +142,23 @@ export function ReservationsTab({
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
                 placeholder="Search localizador, titular, plate…"
-                className="w-full rounded-lg border border-slate-300 bg-white py-1.5 pl-9 pr-3 text-sm text-slate-900 placeholder:text-slate-400 focus:border-rewe-red focus:outline-none focus:ring-2 focus:ring-rewe-red/20 sm:w-64"
+                className="w-full rounded-xl border border-slate-300 bg-white py-1.5 pl-9 pr-3 text-sm text-rewe-midnight placeholder:text-slate-400 focus:border-rewe-navy focus:outline-none focus:ring-2 focus:ring-rewe-navy/20 sm:w-64"
               />
             </div>
 
             <button
               type="button"
               onClick={openModal}
-              className="inline-flex items-center gap-1.5 rounded-xl bg-rewe-red px-3.5 py-2 text-xs font-semibold text-white shadow-sm transition hover:bg-rewe-dark"
+              className="inline-flex items-center gap-1.5 rounded-full bg-rewe-navy px-4 py-2 text-xs font-bold text-white shadow-sm transition hover:bg-rewe-navyLight"
             >
-              <Plus className="h-4 w-4" />
+              <Plus className="h-4 w-4 text-rewe-lime" />
               Add Reservation
             </button>
           </div>
         </div>
 
         {/* Equinsa Tabs */}
-        <div className="flex items-center gap-1 overflow-x-auto border-b border-slate-200 bg-slate-50/70 px-6 pt-2">
+        <div className="flex items-center gap-1 overflow-x-auto border-b border-slate-200 bg-rewe-surface/70 px-6 pt-2">
           {RESERVATION_TABS.map((tab) => {
             const isActive = activeTab === tab.id;
             return (
@@ -168,8 +168,8 @@ export function ReservationsTab({
                 onClick={() => onChangeTab(tab.id)}
                 className={`whitespace-nowrap border-b-2 px-4 py-2.5 text-xs font-bold tracking-wide transition ${
                   isActive
-                    ? 'border-rewe-red text-rewe-red'
-                    : 'border-transparent text-slate-500 hover:text-slate-800'
+                    ? 'border-rewe-navy text-rewe-navy'
+                    : 'border-transparent text-slate-500 hover:text-rewe-navy'
                 }`}
               >
                 {tab.label}
@@ -231,7 +231,7 @@ export function ReservationsTab({
                       <div className="text-slate-500">End: {formatDateTime(res.fechaFin)}</div>
                     </td>
                     <td className="whitespace-nowrap px-6 py-3.5">
-                      <span className="rounded-md bg-rewe-light px-2.5 py-1 font-mono text-xs font-semibold text-rewe-red">
+                      <span className="rounded-md bg-rewe-ice px-2.5 py-1 font-mono text-xs font-bold text-rewe-navy">
                         {res.plazaAsignada || 'Auto'}
                       </span>
                     </td>
@@ -308,7 +308,7 @@ export function ReservationsTab({
                   value={titular}
                   onChange={(e) => setTitular(e.target.value)}
                   placeholder="e.g. Carlos Mendoza"
-                  className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-rewe-red focus:outline-none focus:ring-2 focus:ring-rewe-red/20"
+                  className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm focus:border-rewe-navy focus:outline-none focus:ring-2 focus:ring-rewe-navy/20"
                 />
               </div>
 
@@ -326,7 +326,7 @@ export function ReservationsTab({
                     required
                     value={fechaInicio}
                     onChange={(e) => setFechaInicio(e.target.value)}
-                    className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-rewe-red focus:outline-none focus:ring-2 focus:ring-rewe-red/20"
+                    className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm focus:border-rewe-navy focus:outline-none focus:ring-2 focus:ring-rewe-navy/20"
                   />
                 </div>
                 <div>
@@ -342,7 +342,7 @@ export function ReservationsTab({
                     required
                     value={fechaFin}
                     onChange={(e) => setFechaFin(e.target.value)}
-                    className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-rewe-red focus:outline-none focus:ring-2 focus:ring-rewe-red/20"
+                    className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm focus:border-rewe-navy focus:outline-none focus:ring-2 focus:ring-rewe-navy/20"
                   />
                 </div>
               </div>
@@ -362,7 +362,7 @@ export function ReservationsTab({
                     value={plate1}
                     onChange={(e) => setPlate1(normalizePlate(e.target.value))}
                     placeholder="1234ABC"
-                    className="w-full rounded-lg border border-slate-300 px-3 py-2 font-mono text-sm uppercase focus:border-rewe-red focus:outline-none focus:ring-2 focus:ring-rewe-red/20"
+                    className="w-full rounded-xl border border-slate-300 px-3 py-2 font-mono text-sm uppercase focus:border-rewe-navy focus:outline-none focus:ring-2 focus:ring-rewe-navy/20"
                   />
                 </div>
                 <div>
@@ -378,7 +378,7 @@ export function ReservationsTab({
                     value={plate2}
                     onChange={(e) => setPlate2(normalizePlate(e.target.value))}
                     placeholder="5678XYZ"
-                    className="w-full rounded-lg border border-slate-300 px-3 py-2 font-mono text-sm uppercase focus:border-rewe-red focus:outline-none focus:ring-2 focus:ring-rewe-red/20"
+                    className="w-full rounded-xl border border-slate-300 px-3 py-2 font-mono text-sm uppercase focus:border-rewe-navy focus:outline-none focus:ring-2 focus:ring-rewe-navy/20"
                   />
                 </div>
               </div>
@@ -397,7 +397,7 @@ export function ReservationsTab({
                     value={plazaAsignada}
                     onChange={(e) => setPlazaAsignada(e.target.value)}
                     placeholder="Auto-assign"
-                    className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-rewe-red focus:outline-none focus:ring-2 focus:ring-rewe-red/20"
+                    className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm focus:border-rewe-navy focus:outline-none focus:ring-2 focus:ring-rewe-navy/20"
                   />
                 </div>
                 <div>
@@ -413,7 +413,7 @@ export function ReservationsTab({
                     value={observaciones}
                     onChange={(e) => setObservaciones(e.target.value)}
                     placeholder="Client meeting"
-                    className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-rewe-red focus:outline-none focus:ring-2 focus:ring-rewe-red/20"
+                    className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm focus:border-rewe-navy focus:outline-none focus:ring-2 focus:ring-rewe-navy/20"
                   />
                 </div>
               </div>
@@ -428,14 +428,14 @@ export function ReservationsTab({
                 <button
                   type="button"
                   onClick={() => setModalOpen(false)}
-                  className="rounded-lg border border-slate-300 bg-white px-4 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50"
+                  className="rounded-full border border-slate-300 bg-white px-4 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50"
                 >
                   Cancel
                 </button>
                 <button
                   type="submit"
                   disabled={submitting}
-                  className="rounded-lg bg-rewe-red px-4 py-2 text-xs font-semibold text-white shadow-sm hover:bg-rewe-dark disabled:opacity-60"
+                  className="rounded-full bg-rewe-navy px-5 py-2 text-xs font-bold text-white shadow-sm hover:bg-rewe-navyLight disabled:opacity-60"
                 >
                   {submitting ? 'Creating…' : 'Create Reservation'}
                 </button>

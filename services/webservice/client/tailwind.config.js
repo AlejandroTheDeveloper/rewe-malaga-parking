@@ -5,15 +5,22 @@ export default {
     extend: {
       colors: {
         rewe: {
-          red: '#CC071E',
-          dark: '#A30517',
-          light: '#FEF2F3',
-          border: '#F9CFD4',
+          navy: '#00195A',
+          navyLight: '#0A2773',
+          midnight: '#000F36',
+          lime: '#D2EB23',
+          limeHover: '#C2DB14',
+          limeText: '#556100',
+          ice: '#E0F6FB',
+          iceBorder: '#B7E6F2',
+          surface: '#F4F7FB',
+          muted: '#99A3BD',
         },
       },
       fontFamily: {
         sans: [
           'Inter',
+          'Calibri',
           '-apple-system',
           'BlinkMacSystemFont',
           '"Segoe UI"',
