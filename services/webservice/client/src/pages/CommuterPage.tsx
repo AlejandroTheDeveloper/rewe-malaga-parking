@@ -335,32 +335,33 @@ export function CommuterPage({
         </div>
       </section>
 
-      {/* 1-Click Configure Personal Lot Alerts CTA */}
-      <section className="rounded-2xl border border-rewe-navy/15 bg-white p-4 shadow-sm sm:flex sm:items-center sm:justify-between sm:gap-4 sm:p-5">
-        <div className="flex items-start gap-3">
-          <span className="mt-0.5 rounded-xl bg-rewe-navy p-2.5 text-rewe-lime">
-            <Bell className="h-4 w-4" />
-          </span>
-          <div>
-            <h3 className="text-sm font-bold text-rewe-midnight">
-              Personal Lot Alerts
-            </h3>
-            <p className="mt-0.5 text-xs text-slate-500">
-              Get notified on Teams or email when the garage fills up or bays reopen.
-            </p>
+      {/* 1-Click Configure Personal Lot Alerts CTA (only when alert handler is wired) */}
+      {onOpenAlerts && (
+        <section className="rounded-2xl border border-rewe-navy/15 bg-white p-4 shadow-sm sm:flex sm:items-center sm:justify-between sm:gap-4 sm:p-5">
+          <div className="flex items-start gap-3">
+            <span className="mt-0.5 rounded-xl bg-rewe-navy p-2.5 text-rewe-lime">
+              <Bell className="h-4 w-4" />
+            </span>
+            <div>
+              <h3 className="text-sm font-bold text-rewe-midnight">
+                Personal Lot Alerts
+              </h3>
+              <p className="mt-0.5 text-xs text-slate-500">
+                Get notified on Teams or email when the garage fills up or bays reopen.
+              </p>
+            </div>
           </div>
-        </div>
 
-        <button
-          type="button"
-          onClick={onOpenAlerts}
-          disabled={!onOpenAlerts}
-          className="mt-3.5 flex w-full shrink-0 items-center justify-center gap-2 rounded-full bg-rewe-navy px-5 py-3 text-xs font-bold text-rewe-lime shadow-sm transition hover:bg-rewe-navyLight active:scale-[0.99] disabled:cursor-not-allowed disabled:opacity-50 sm:mt-0 sm:w-auto sm:py-2.5"
-        >
-          <Bell className="h-3.5 w-3.5" />
-          <span>Configure Personal Lot Alerts</span>
-        </button>
-      </section>
+          <button
+            type="button"
+            onClick={onOpenAlerts}
+            className="mt-3.5 flex w-full shrink-0 items-center justify-center gap-2 rounded-full bg-rewe-navy px-5 py-3 text-xs font-bold text-rewe-lime shadow-sm transition hover:bg-rewe-navyLight active:scale-[0.99] sm:mt-0 sm:w-auto sm:py-2.5"
+          >
+            <Bell className="h-3.5 w-3.5" />
+            <span>Configure Personal Lot Alerts</span>
+          </button>
+        </section>
+      )}
 
       {/* GDPR Privacy-by-Design Notice */}
       <div className="flex items-start gap-2.5 rounded-2xl border border-rewe-iceBorder bg-rewe-ice/60 px-4 py-3 text-xs font-medium text-rewe-navy shadow-sm sm:items-center">

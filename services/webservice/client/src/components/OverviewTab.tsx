@@ -15,7 +15,6 @@ import {
 } from 'lucide-react';
 import type { EmployeePass, ParkingStatus } from '../types/parking';
 import { formatDateTime } from '../utils/format';
-import { ReclaimShieldCard } from './ReclaimShieldCard';
 
 interface OverviewTabProps {
   status: ParkingStatus | null;
@@ -24,7 +23,6 @@ interface OverviewTabProps {
   onTogglePassPresence: (passId: string) => Promise<void>;
   onUpdateTotalSpots: (totalSpots: number) => Promise<void>;
   onSimulateFull?: (simulateFull: boolean) => Promise<void>;
-  onStatusUpdated?: (status: ParkingStatus) => void;
   onQuickSendLink: () => void;
 }
 
@@ -35,7 +33,6 @@ export function OverviewTab({
   onTogglePassPresence,
   onUpdateTotalSpots,
   onSimulateFull,
-  onStatusUpdated,
   onQuickSendLink,
 }: OverviewTabProps) {
   const [simulatorOpen, setSimulatorOpen] = useState(false);
@@ -242,9 +239,6 @@ export function OverviewTab({
           </p>
         </div>
       </section>
-
-      {/* Equinsa 120m No-Show Expiry Shield (Consent-Driven Capacity Reclamation) */}
-      <ReclaimShieldCard onStatusUpdated={onStatusUpdated} />
 
       {/* Currently Parked Employees */}
       <section className="rounded-2xl border border-slate-200 bg-white shadow-sm">

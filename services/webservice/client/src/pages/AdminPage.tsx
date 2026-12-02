@@ -62,7 +62,6 @@ export function AdminPage() {
   const [copilotOpen, setCopilotOpen] = useState(false);
 
   const [section, setSection] = useState<AdminSection>('overview');
-  const [userSection, setUserSection] = useState<'availability' | 'alerts'>('availability');
   const [status, setStatus] = useState<ParkingStatus | null>(null);
   const [passes, setPasses] = useState<EmployeePass[]>([]);
   const [invites, setInvites] = useState<VisitorInvite[]>([]);
@@ -185,7 +184,6 @@ export function AdminPage() {
     setAuthUser(user);
     setAdminViewMode('admin');
     setSection('overview');
-    setUserSection('availability');
     await loadForRole(user, reservationTab, activeSiteId);
     return user;
   };
@@ -198,7 +196,6 @@ export function AdminPage() {
       setAuthUser(user);
       setAdminViewMode('admin');
       setSection('overview');
-      setUserSection('availability');
       await loadForRole(user, reservationTab, activeSiteId);
       return user;
     } catch (err) {
@@ -237,7 +234,6 @@ export function AdminPage() {
       setInvites([]);
       setReservations([]);
       setSection('overview');
-      setUserSection('availability');
     }
   };
 
@@ -380,7 +376,7 @@ export function AdminPage() {
   const effectiveView: 'admin' | 'user' =
     authUser.role === 'admin' ? adminViewMode : 'user';
 
-  // Normal User View (or Admin previewing User View): Commuter Availability + Personal Notifications
+  // Normal User View (or Admin previewing User View): Commuter Availability only
   if (effectiveView === 'user') {
     return (
       <div className="min-h-screen bg-rewe-surface">
@@ -400,50 +396,13 @@ export function AdminPage() {
         />
 
         <main className="mx-auto max-w-4xl space-y-6 px-4 py-6 sm:px-6">
-          <div
-            role="tablist"
-            aria-label="User views"
-            className="inline-flex rounded-full border border-slate-200 bg-white p-1 shadow-sm"
-          >
-            <button
-              type="button"
-              role="tab"
-              aria-selected={userSection === 'availability'}
-              onClick={() => setUserSection('availability')}
-              className={`inline-flex items-center gap-2 rounded-full px-4 py-2 text-sm font-semibold transition ${
-                userSection === 'availability'
-                  ? 'bg-rewe-navy text-white shadow-sm'
-                  : 'text-slate-600 hover:bg-rewe-ice/50 hover:text-rewe-navy'
-              }`}
-            >
-              <LayoutDashboard className={`h-4 w-4 ${userSection === 'availability' ? 'text-rewe-lime' : ''}`} />
-              Commuter Availability
-            </button>
-            <button
-              type="button"
-              role="tab"
-              aria-selected={userSection === 'alerts'}
-              onClick={() => setUserSection('alerts')}
-              className={`inline-flex items-center gap-2 rounded-full px-4 py-2 text-sm font-semibold transition ${
-                userSection === 'alerts'
-                  ? 'bg-rewe-navy text-white shadow-sm'
-                  : 'text-slate-600 hover:bg-rewe-ice/50 hover:text-rewe-navy'
-              }`}
-            >
-              <Bell className={`h-4 w-4 ${userSection === 'alerts' ? 'text-rewe-lime' : ''}`} />
-              Notifications &amp; Alerts
-            </button>
-          </div>
-
           {bannerError && (
             <div className="rounded-2xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm font-medium text-rose-800">
               {bannerError}
             </div>
           )}
 
-          {userSection === 'alerts' ? (
-            <NotificationsTab />
-          ) : loadingData && !status ? (
+          {loadingData && !status ? (
             <div className="rounded-2xl border border-slate-200 bg-white p-12 text-center text-sm text-slate-500 shadow-sm">
               Loading parking availability…
             </div>
@@ -452,7 +411,6 @@ export function AdminPage() {
               status={status}
               syncing={syncing}
               onSync={handleSync}
-              onOpenAlerts={() => setUserSection('alerts')}
             />
           )}
         </main>
@@ -543,7 +501,6 @@ export function AdminPage() {
                   onTogglePassPresence={handleTogglePassPresence}
                   onUpdateTotalSpots={handleUpdateTotalSpots}
                   onSimulateFull={handleSimulateFull}
-                  onStatusUpdated={setStatus}
                   onQuickSendLink={() => setSection('links')}
                 />
               )}
