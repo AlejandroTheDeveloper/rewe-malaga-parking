@@ -1,0 +1,413 @@
+openapi: 3.0.3
+info:
+  title: REWE Parking Agentic Reader Service
+  version: 1.0.0
+  description: >
+    Internal microservice acting as an agentic browser reader across REWE
+    parking websites (starting with Equinsa Parking at Málaga TechPark PTA and
+    extensible to other REWE office locations).
+servers:
+  - url: http://localhost:4001
+    description: Local development server
+paths:
+  /api/v1/health:
+    get:
+      summary: Health check
+      operationId: getHealth
+      responses:
+        "200":
+          description: Service is healthy
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/HealthResponse"
+  /api/v1/sites:
+    get:
+      summary: List configured REWE parking site profiles
+      operationId: listSites
+      responses:
+        "200":
+          description: Configured parking sites
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [defaultSiteId, sites]
+                properties:
+                  defaultSiteId:
+                    type: string
+                  sites:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/SiteInfo"
+  /api/v1/parking/status:
+    get:
+      summary: Get live or cached parking occupancy status
+      operationId: getParkingStatus
+      parameters:
+        - $ref: "#/components/parameters/SiteParam"
+        - $ref: "#/components/parameters/RefreshParam"
+      responses:
+        "200":
+          description: Parking occupancy summary
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ParkingStatus"
+        "404":
+          $ref: "#/components/responses/ErrorResponse"
+  /api/v1/parking/refresh:
+    post:
+      summary: Force an immediate live portal scrape bypassing TTL cache
+      operationId: refreshParkingStatus
+      parameters:
+        - $ref: "#/components/parameters/SiteParam"
+      responses:
+        "200":
+          description: Fresh parking occupancy summary
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ParkingStatus"
+  /api/v1/parking/slots:
+    get:
+      summary: List individual parking slots
+      operationId: getParkingSlots
+      parameters:
+        - $ref: "#/components/parameters/SiteParam"
+        - $ref: "#/components/parameters/RefreshParam"
+        - name: status
+          in: query
+          required: false
+          schema:
+            type: string
+            enum: [available, occupied, reserved, maintenance]
+      responses:
+        "200":
+          description: List of parking slots
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/ParkingSlot"
+        "400":
+          $ref: "#/components/responses/ErrorResponse"
+  /api/v1/parking/stats:
+    get:
+      summary: Get extended parking occupancy and portal metadata stats
+      operationId: getParkingStats
+      parameters:
+        - $ref: "#/components/parameters/SiteParam"
+        - $ref: "#/components/parameters/RefreshParam"
+      responses:
+        "200":
+          description: Extended parking stats
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [totalSlots, occupiedSlots, reservedSlots, availableSlots, isFull, totalPasses, accessesToday, incidentsToday, tenant, portalAccount, mode, allowLiveWrites, extractionMethod, lastUpdated]
+                properties:
+                  totalSlots: { type: integer }
+                  occupiedSlots: { type: integer }
+                  reservedSlots: { type: integer }
+                  availableSlots: { type: integer }
+                  isFull: { type: boolean }
+                  totalPasses: { type: integer }
+                  accessesToday: { type: integer }
+                  incidentsToday: { type: integer }
+                  tenant: { type: string }
+                  portalAccount: { type: string }
+                  mode: { type: string, enum: [mock, simulator, live] }
+                  allowLiveWrites: { type: boolean }
+                  extractionMethod: { type: string, enum: [equinsa-api, deterministic, gemini, heuristic, mock] }
+                  lastUpdated: { type: string, format: date-time }
+  /api/v1/parking/passes:
+    get:
+      summary: List employee parking passes
+      operationId: listParkingPasses
+      parameters:
+        - $ref: "#/components/parameters/SiteParam"
+        - $ref: "#/components/parameters/RefreshParam"
+        - name: q
+          in: query
+          required: false
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Employee parking passes
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [passes]
+                properties:
+                  passes:
+                    type: array
+                    items:
+                      type: object
+  /api/v1/parking/reservations:
+    get:
+      summary: List detailed parking reservations
+      operationId: listReservations
+      parameters:
+        - $ref: "#/components/parameters/SiteParam"
+        - $ref: "#/components/parameters/RefreshParam"
+        - name: tab
+          in: query
+          required: false
+          schema:
+            type: string
+            enum: [today, upcoming, expired, all]
+        - name: q
+          in: query
+          required: false
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Detailed reservations
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [reservations]
+                properties:
+                  reservations:
+                    type: array
+                    items:
+                      type: object
+    post:
+      summary: Create a visitor parking reservation via the portal
+      operationId: createReservation
+      parameters:
+        - $ref: "#/components/parameters/SiteParam"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateReservationRequest"
+      responses:
+        "201":
+          description: Reservation confirmed
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Reservation"
+        "400":
+          $ref: "#/components/responses/ErrorResponse"
+        "409":
+          $ref: "#/components/responses/ErrorResponse"
+  /api/v1/parking/reservations/{id}:
+    get:
+      summary: Retrieve a parking reservation by ID
+      operationId: getReservation
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+        - $ref: "#/components/parameters/SiteParam"
+      responses:
+        "200":
+          description: Reservation details
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Reservation"
+        "404":
+          $ref: "#/components/responses/ErrorResponse"
+    delete:
+      summary: Cancel a parking reservation
+      operationId: cancelReservation
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+        - $ref: "#/components/parameters/SiteParam"
+      responses:
+        "200":
+          description: Reservation cancelled
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CancelReservationResponse"
+        "404":
+          $ref: "#/components/responses/ErrorResponse"
+  /api/v1/openapi.json:
+    get:
+      summary: Get OpenAPI 3.0.3 specification as JSON
+      operationId: getOpenApiSpec
+      responses:
+        "200":
+          description: OpenAPI JSON document
+components:
+  parameters:
+    SiteParam:
+      name: site
+      in: query
+      required: false
+      description: Optional site ID (defaults to PARKING_SITE_ID / malaga-equinsa)
+      schema:
+        type: string
+    RefreshParam:
+      name: refresh
+      in: query
+      required: false
+      description: Set to true to bypass TTL cache and force a fresh scrape
+      schema:
+        type: boolean
+  responses:
+    ErrorResponse:
+      description: Error response
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ErrorPayload"
+  schemas:
+    HealthResponse:
+      type: object
+      required: [status, timestamp]
+      properties:
+        status:
+          type: string
+          enum: [ok]
+        timestamp:
+          type: string
+          format: date-time
+    SiteInfo:
+      type: object
+      required: [id, name, location, tenant, portalType, totalSlots, slotPrefix, floors, isDefault]
+      properties:
+        id:
+          type: string
+        name:
+          type: string
+        location:
+          type: string
+        tenant:
+          type: string
+        passType:
+          type: string
+        portalType:
+          type: string
+          enum: [equinsa, generic]
+        totalSlots:
+          type: integer
+        slotPrefix:
+          type: string
+        floors:
+          type: array
+          items:
+            type: integer
+        isDefault:
+          type: boolean
+    ParkingStatus:
+      type: object
+      required: [totalSlots, availableSlots, occupiedSlots, reservedSlots, isFull, lastUpdated]
+      properties:
+        totalSlots:
+          type: integer
+        availableSlots:
+          type: integer
+        occupiedSlots:
+          type: integer
+        reservedSlots:
+          type: integer
+        isFull:
+          type: boolean
+        lastUpdated:
+          type: string
+          format: date-time
+    ParkingSlot:
+      type: object
+      required: [id, code, floor, type, status]
+      properties:
+        id:
+          type: string
+        code:
+          type: string
+        floor:
+          type: integer
+        type:
+          type: string
+          enum: [standard, electric, disabled]
+        status:
+          type: string
+          enum: [available, occupied, reserved, maintenance]
+    CreateReservationRequest:
+      type: object
+      required: [guestName, guestEmail, startTime, endTime]
+      properties:
+        guestName:
+          type: string
+          minLength: 1
+        guestEmail:
+          type: string
+          format: email
+        licensePlate:
+          type: string
+        startTime:
+          type: string
+          format: date-time
+        endTime:
+          type: string
+          format: date-time
+        requestedBy:
+          type: string
+        notes:
+          type: string
+    Reservation:
+      type: object
+      required: [id, guestName, guestEmail, slotCode, startTime, endTime, status, shareableLink, createdAt]
+      properties:
+        id:
+          type: string
+        guestName:
+          type: string
+        guestEmail:
+          type: string
+          format: email
+        licensePlate:
+          type: string
+        slotCode:
+          type: string
+        startTime:
+          type: string
+          format: date-time
+        endTime:
+          type: string
+          format: date-time
+        status:
+          type: string
+          enum: [confirmed, cancelled, expired]
+        shareableLink:
+          type: string
+        createdAt:
+          type: string
+          format: date-time
+    CancelReservationResponse:
+      type: object
+      required: [status, reservation]
+      properties:
+        status:
+          type: string
+          enum: [cancelled]
+        reservation:
+          $ref: "#/components/schemas/Reservation"
+    ErrorPayload:
+      type: object
+      required: [error, code, message]
+      properties:
+        error:
+          type: string
+        code:
+          type: string
+        message:
+          type: string
