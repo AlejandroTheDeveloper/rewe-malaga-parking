@@ -4,7 +4,7 @@ substitutions:
   _WEBSERVICE: rewemalaga26agp-373
   _READER_MODE: mock
   _ALLOW_LIVE_WRITES: 'false'
-  _ADMIN_EMAILS: 'youssef.ayad@rewe-group.com,devstar3734@gcplab.me'
+  _ADMIN_EMAILS: 'youssef.ayad@rewe-group.com,devstar3734@gcplab.me,devstar3733@gcplab.me'
   _FIREBASE_API_KEY: ''
   _FIREBASE_AUTH_DOMAIN: ''
   _FIREBASE_PROJECT_ID: ''
